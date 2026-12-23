@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Chính sách bảo mật / Privacy Policy — MotoSOS 24/7</title>
+    <style>
+      :root { --primary: #13693E; --bg: #F4F8F6; --text: #0F172A; --muted: #475569; --border: #E2E8F0; }
+      * { box-sizing: border-box; }
+      body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+      header { background: var(--primary); color: #fff; padding: 28px 20px 32px; text-align: center; }
+      .lang-switch { display: inline-flex; gap: 6px; background: rgba(255,255,255,0.18); padding: 4px; border-radius: 999px; margin-bottom: 16px; }
+      .lang-switch button { border: 0; cursor: pointer; background: transparent; color: #FFFFFF; font-size: 13px; font-weight: 600; padding: 7px 16px; border-radius: 999px; transition: background 0.15s, color 0.15s; }
+      .lang-switch button.active { background: #FFFFFF; color: var(--primary); font-weight: 700; }
+      header h1 { margin: 0; font-size: 26px; color: #FFFFFF; }
+      header p { margin: 8px 0 0; color: #FFFFFF; opacity: 0.95; font-size: 14.5px; font-weight: 500; }
+      main { max-width: 760px; margin: 24px auto; background: #fff; padding: 28px 24px; border-radius: 16px; border: 1px solid var(--border); box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04); }
+      h2 { color: var(--primary); font-size: 18px; margin-top: 24px; margin-bottom: 8px; }
+      main p, main li { color: var(--muted); font-size: 15px; }
+      .badge { display: inline-block; background: #E6F4EC; color: var(--primary); font-weight: 700; font-size: 12px; padding: 4px 10px; border-radius: 999px; margin-bottom: 12px; }
+      footer { text-align: center; padding: 24px 16px; color: #64748B; font-size: 13px; }
+      main a { color: var(--primary); font-weight: 600; }
+      [data-lang] { display: none; }
+      body.lang-vi [data-lang="vi"] { display: block; }
+      body.lang-en [data-lang="en"] { display: block; }
+    </style>
+  </head>
+  <body class="lang-vi">
+    <header>
+      <nav class="lang-switch" aria-label="Language switcher">
+        <button type="button" id="btn-vi" class="active" onclick="setLang('vi')">🇻🇳 Tiếng Việt</button>
+        <button type="button" id="btn-en" onclick="setLang('en')">🇬🇧 English</button>
+      </nav>
+      <div data-lang="vi">
+        <h1>Chính sách bảo mật (Privacy Policy)</h1>
+        <p>Ứng dụng MotoSOS — Cứu hộ xe máy &amp; Trạm An Toàn 24/7 (vn.motosos.night)</p>
+      </div>
+      <div data-lang="en">
+        <h1>Privacy Policy</h1>
+        <p>MotoSOS — 24/7 Motorcycle Rescue &amp; Safe Haven Finder (vn.motosos.night)</p>
+      </div>
+    </header>
+    <main>
+      <div data-lang="vi">
+        <span class="badge">Cập nhật &amp; Hiệu lực năm 2026</span>
+        <p>Chính sách bảo mật này mô tả cách ứng dụng <strong>MotoSOS</strong> thu thập, sử dụng và bảo vệ thông tin của bạn khi sử dụng dịch vụ cứu hộ xe máy và tìm kiếm Trạm An Toàn 24/7.</p>
+
+        <h2>1. Dữ liệu chúng tôi thu thập</h2>
+        <ul>
+          <li>Thông tin tài khoản: họ tên, số điện thoại hoặc email (khi bạn đăng nhập bằng số điện thoại/Google).</li>
+          <li>Thông tin phương tiện và địa chỉ đã lưu phục vụ điều phối cứu hộ.</li>
+          <li>Dữ liệu vị trí GPS (tương đối/chính xác) khi bạn cấp quyền định vị.</li>
+          <li>Số liên hệ khẩn cấp do bạn chủ động cài đặt và lịch sử cứu hộ.</li>
+        </ul>
+
+        <h2>2. Cách sử dụng vị trí GPS</h2>
+        <p>Tọa độ GPS <strong>chỉ được sử dụng tức thời</strong> để xác định vị trí sự cố, gợi ý Trạm An Toàn/cây xăng/tiệm sửa xe gần nhất, tính quãng đường cứu hộ và gửi vị trí cho người thân khi bạn chủ động kích hoạt SOS.</p>
+
+        <h2>3. Mã hóa &amp; Lưu trữ an toàn</h2>
+        <p>Hồ sơ cá nhân và nhật ký cứu hộ trên thiết bị được mã hóa cục bộ theo chuẩn <strong>MS_SEC_V1</strong>. Dữ liệu đăng nhập và điều phối trực tuyến (nếu sử dụng) được quản lý trên hạ tầng <strong>Supabase</strong> theo tiêu chuẩn bảo mật hiện đại.</p>
+
+        <h2>4. Chia sẻ dữ liệu với bên thứ ba</h2>
+        <p>MotoSOS <strong>không bán dữ liệu cá nhân</strong> của người dùng. Thông tin tối thiểu chỉ được chia sẻ cho kỹ thuật viên tiếp nhận ca cứu hộ, dịch vụ bản đồ/dẫn đường (Geoapify/OSRM/MapLibre) khi bạn tra cứu đường đi, và số điện thoại người thân khẩn cấp do bạn tự thiết lập.</p>
+
+        <h2>5. Bảo mật mã PIN &amp; Sinh trắc học</h2>
+        <p>Cài đặt khóa mã PIN 6 số, xác thực khuôn mặt (Face ID) và chế độ chống Fake GPS được kiểm tra cục bộ ngay trên thiết bị nhằm bảo vệ quyền truy cập tài khoản và giao dịch.</p>
+
+        <h2>6. Quyền của người dùng &amp; Xóa dữ liệu</h2>
+        <p>Bạn có toàn quyền xem, chỉnh sửa hồ sơ, địa chỉ đã lưu, tắt tự động gửi GPS, dọn bộ nhớ đệm (Clear Cache) trong phần <strong>Cài đặt</strong> của ứng dụng, hoặc đăng xuất/yêu cầu xóa tài khoản bất kỳ lúc nào.</p>
+
+        <p>Xem thêm: <a href="./terms.html">Điều khoản sử dụng (Terms of Use)</a></p>
+      </div>
+
+      <div data-lang="en">
+        <span class="badge">Updated &amp; Effective 2026</span>
+        <p>This Privacy Policy explains how <strong>MotoSOS</strong> collects, uses, and protects your information when you use our motorcycle rescue and 24/7 Safe Haven discovery services.</p>
+
+        <h2>1. Data We Collect</h2>
+        <ul>
+          <li>Account information: full name, phone number, or email address (when signing in via phone number or Google).</li>
+          <li>Motorcycle details and saved addresses used to dispatch roadside assistance.</li>
+          <li>GPS location data (approximate or precise) when you grant location permission.</li>
+          <li>Emergency contact number configured by you and your rescue history.</li>
+        </ul>
+
+        <h2>2. How We Use Location Data (GPS)</h2>
+        <p>GPS coordinates are <strong>used strictly on demand</strong> to locate your breakdown, suggest nearby Safe Havens, gas stations, and repair shops, calculate rescue routes, and share your location with your trusted contact only when you actively trigger SOS.</p>
+
+        <h2>3. Encryption &amp; Data Storage</h2>
+        <p>Personal profile data and local rescue logs stored on your device are encrypted locally using <strong>MS_SEC_V1</strong>. Account authentication and real-time dispatch (when enabled) are managed via <strong>Supabase</strong> using modern security standards.</p>
+
+        <h2>4. Third-Party Sharing</h2>
+        <p>MotoSOS <strong>does not sell personal data</strong>. Minimum required data is shared only with the assigned rescue technician, mapping/routing providers (Geoapify/OSRM/MapLibre) when calculating directions, and emergency contacts chosen by you.</p>
+
+        <h2>5. PIN &amp; Biometric Security</h2>
+        <p>Your 6-digit security PIN, Face ID preference, and anti-spoofing (Fake GPS) checks are evaluated locally on your device to help protect your account and membership actions.</p>
+
+        <h2>6. Your Rights &amp; Data Deletion</h2>
+        <p>You may view or edit your profile and saved addresses, disable automatic GPS sharing, clear temporary cache inside <strong>Settings</strong>, or sign out and request account/data deletion at any time.</p>
+
+        <p>See also: <a href="./terms.html">Terms of Use</a></p>
+      </div>
+    </main>
+    <footer>© 2026 MotoSOS Night Recovery (vn.motosos.night).</footer>
+    <script>
+      function setLang(lang) {
+        var next = lang === 'en' ? 'en' : 'vi';
+        document.body.className = 'lang-' + next;
+        document.documentElement.lang = next;
+        document.getElementById('btn-vi').classList.toggle('active', next === 'vi');
+        document.getElementById('btn-en').classList.toggle('active', next === 'en');
+        try { localStorage.setItem('motosos_policy_lang', next); } catch (e) {}
+      }
+      (function () {
+        var params = new URLSearchParams(location.search);
+        var q = params.get('lang');
+        var saved = null;
+        try { saved = localStorage.getItem('motosos_policy_lang'); } catch (e) {}
+        if (q === 'en' || q === 'vi') setLang(q);
+        else if (saved === 'en' || saved === 'vi') setLang(saved);
+      })();
+    </script>
+  </body>
+</html>
