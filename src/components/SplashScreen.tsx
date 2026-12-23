@@ -1,5 +1,5 @@
 import { ShieldCheck } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 interface SplashScreenProps {
   onFinish?: () => void;
@@ -8,15 +8,17 @@ interface SplashScreenProps {
 
 export function SplashScreen({ onFinish, durationMs = 1950 }: SplashScreenProps) {
   const [isFadingOut, setIsFadingOut] = useState(false);
+  const onFinishRef = useRef(onFinish);
+  onFinishRef.current = onFinish;
 
   useEffect(() => {
     const fadeTimer = setTimeout(() => setIsFadingOut(true), Math.max(0, durationMs - 250));
-    const finishTimer = setTimeout(() => onFinish?.(), durationMs);
+    const finishTimer = setTimeout(() => onFinishRef.current?.(), durationMs);
     return () => {
       clearTimeout(fadeTimer);
       clearTimeout(finishTimer);
     };
-  }, [durationMs, onFinish]);
+  }, [durationMs]);
 
   return (
     <div
@@ -31,8 +33,17 @@ export function SplashScreen({ onFinish, durationMs = 1950 }: SplashScreenProps)
       {/* Vòng quay định vị cứu hộ */}
       <div className="flex flex-col items-center">
         <div className="relative flex h-48 w-48 items-center justify-center">
-          {/* Sóng định vị lan tỏa */}
+          {/* Sóng định vị lan tỏa đa tầng */}
           <div className="absolute inset-0 rounded-full border border-emerald-400/40 bg-emerald-500/10 animate-motosos-pulse" />
+          <div className="absolute inset-2 rounded-full border border-emerald-400/30 animate-motosos-sonar-delay" />
+          <div
+            aria-hidden="true"
+            className="absolute inset-4 rounded-full animate-motosos-radar-sweep"
+            style={{
+              background:
+                'conic-gradient(from 0deg, rgba(19,105,62,0.22), rgba(16,185,129,0.04) 40%, transparent 68%)',
+            }}
+          />
 
           {/* Vòng quỹ đạo chậm */}
           <div className="absolute inset-3 rounded-full border border-dashed border-[#13693E]/25 animate-motosos-orbit-slow">
@@ -44,8 +55,9 @@ export function SplashScreen({ onFinish, durationMs = 1950 }: SplashScreenProps)
           <div className="absolute inset-7 rounded-full border-2 border-transparent border-t-[#13693E] border-r-[#13693E]/30 animate-motosos-orbit-fast" />
 
           {/* Khiên cứu hộ trung tâm */}
-          <div className="relative z-10 flex h-20 w-20 items-center justify-center rounded-[26px] bg-[#13693E] text-white shadow-xl shadow-emerald-950/20 animate-motosos-pop">
-            <ShieldCheck className="h-10 w-10 text-white" />
+          <div className="relative z-10 flex h-20 w-20 items-center justify-center overflow-hidden rounded-[26px] bg-[#13693E] text-white shadow-xl shadow-emerald-950/20 animate-motosos-pop">
+            <span className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/2 bg-gradient-to-r from-transparent via-white/30 to-transparent animate-shimmer-sweep" aria-hidden="true" />
+            <ShieldCheck className="relative z-10 h-10 w-10 text-white" />
           </div>
         </div>
 

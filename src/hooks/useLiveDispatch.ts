@@ -27,7 +27,7 @@ export interface LiveRehydrateData {
 interface UseLiveDispatchProps {
   onStatusChange?: (status: TrackingStatus, mechanic: MechanicInfo | null) => void;
   onLocationUpdate?: (lat: number, lng: number, etaMinutes: number) => void;
-  onMessageReceived?: (msg: { id: string; senderRole: 'customer' | 'mechanic'; content: string }) => void;
+  onMessageReceived?: (msg: { id: string; senderRole: 'customer' | 'mechanic'; content: string; createdAt: string }) => void;
   onRehydrate?: (data: LiveRehydrateData) => void;
 }
 
@@ -37,9 +37,17 @@ export function useLiveDispatch(props: UseLiveDispatchProps = {}) {
   const [liveMechanic, setLiveMechanic] = useState<MechanicInfo | null>(null);
   const [liveOtp, setLiveOtp] = useState<string | null>(null);
   const [liveEta, setLiveEta] = useState<number>(5);
+  const [liveEtaSeconds, setLiveEtaSeconds] = useState<number | null>(null);
   const [liveCoord, setLiveCoord] = useState<GeoCoord | null>(null);
   const propsRef = useRef(props);
   propsRef.current = props;
+
+  // Giữ giá trị ETA mới nhất trong ref để callback telemetry đọc được mà
+  // KHÔNG đưa liveEta vào dependencies của useEffect (tránh teardown/resubscribe mỗi 3s).
+  const liveEtaRef = useRef<number>(liveEta);
+  useEffect(() => {
+    liveEtaRef.current = liveEta;
+  }, [liveEta]);
 
   // Tự động phục hồi ca cứu hộ khi F5 / mở lại trình duyệt
   useEffect(() => {
@@ -53,9 +61,10 @@ export function useLiveDispatch(props: UseLiveDispatchProps = {}) {
 
         const order = active.order;
         const statusMap: Record<string, TrackingStatus> = {
-          SEARCHING: 'searching', EN_ROUTE: 'accepted', ARRIVED: 'arrived',
+          EN_ROUTE: 'accepted', ARRIVED: 'arrived',
         };
-        const mappedStatus = statusMap[String(order.status)] || 'searching';
+        const mappedStatus = statusMap[String(order.status)];
+        if (!mappedStatus) return;
         const eta = Number(order.eta_minutes || 5);
         const otp = String(order.otp_code || '8492');
 
@@ -94,18 +103,23 @@ export function useLiveDispatch(props: UseLiveDispatchProps = {}) {
         propsRef.current.onStatusChange?.(mapped[status] || 'searching', mech || null);
       },
       onGpsTelemetry: (coords) => {
-        setLiveEta(coords.etaMinutes);
+        if (typeof coords.etaSeconds === 'number') {
+          setLiveEtaSeconds(coords.etaSeconds);
+          setLiveEta(coords.etaSeconds <= 0 ? 0 : Math.ceil(coords.etaSeconds / 60));
+        } else {
+          setLiveEta(coords.etaMinutes);
+        }
       },
       onLocationUpdate: (lat, lng) => {
         setLiveCoord({ lat, lng });
-        propsRef.current.onLocationUpdate?.(lat, lng, liveEta);
+        propsRef.current.onLocationUpdate?.(lat, lng, liveEtaRef.current);
       },
       onMessageReceived: (msg) => {
         propsRef.current.onMessageReceived?.(msg);
       },
     });
     return () => unsub();
-  }, [liveOrderId, liveEta]);
+  }, [liveOrderId]);
 
   const startLiveRescue = useCallback(async (params: CreateOrderParams) => {
     if (!isLiveDispatchEnabled) return null;
@@ -117,26 +131,38 @@ export function useLiveDispatch(props: UseLiveDispatchProps = {}) {
   }, []);
 
   const cancelLiveRescue = useCallback(async (reason = 'Khách hủy đơn', fee = 0) => {
-    if (liveOrderId && isLiveMode) {
-      await cancelLiveOrder(liveOrderId, reason, fee);
+    try {
+      if (liveOrderId && isLiveMode) {
+        await cancelLiveOrder(liveOrderId, reason, fee);
+      }
+    } finally {
+      setIsLiveMode(false);
+      setLiveOrderId(null);
+      setLiveMechanic(null);
     }
-    setIsLiveMode(false);
-    setLiveOrderId(null);
-    setLiveMechanic(null);
   }, [liveOrderId, isLiveMode]);
 
   const completeLiveRescue = useCallback(async () => {
-    if (liveOrderId && isLiveMode) {
-      await completeLiveOrder(liveOrderId, liveMechanic?.id);
+    try {
+      if (liveOrderId && isLiveMode) {
+        await completeLiveOrder(liveOrderId, liveMechanic?.id);
+      }
+    } finally {
+      setIsLiveMode(false);
+      setLiveOrderId(null);
+      setLiveMechanic(null);
     }
-    setIsLiveMode(false);
-    setLiveOrderId(null);
-    setLiveMechanic(null);
   }, [liveOrderId, isLiveMode, liveMechanic?.id]);
 
   const sendChatMessage = useCallback(async (content: string) => {
     if (liveOrderId && isLiveMode) {
       await sendLiveMessage(liveOrderId, 'customer', content);
+    }
+  }, [liveOrderId, isLiveMode]);
+
+  const sendMechanicReplyMessage = useCallback(async (content: string) => {
+    if (liveOrderId && isLiveMode) {
+      await sendLiveMessage(liveOrderId, 'mechanic', content);
     }
   }, [liveOrderId, isLiveMode]);
 
@@ -148,10 +174,12 @@ export function useLiveDispatch(props: UseLiveDispatchProps = {}) {
     liveMechanic,
     liveOtp,
     liveEta,
+    liveEtaSeconds,
     liveCoord,
     startLiveRescue,
     cancelLiveRescue,
     completeLiveRescue,
     sendChatMessage,
+    sendMechanicReplyMessage,
   };
 }

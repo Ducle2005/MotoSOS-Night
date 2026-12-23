@@ -24,7 +24,11 @@ export default defineConfig(() => {
       // Do not modify—file watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
-      watch: process.env.DISABLE_HMR === 'true' ? null : {},
+      // Bỏ qua các thư mục tạm sinh ra khi ghi file để watcher không bị EBUSY trên Windows.
+      watch:
+        process.env.DISABLE_HMR === 'true'
+          ? null
+          : { ignored: ['**/.*.tmpdir/**', '**/*.tmp', '**/.git/**'] },
     },
   };
 });

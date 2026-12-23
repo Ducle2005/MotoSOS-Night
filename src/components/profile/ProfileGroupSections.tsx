@@ -8,7 +8,7 @@ interface ProfileGroupSectionsProps {
   onOpenAddresses: () => void;
   onOpenNotifications: () => void;
   onOpenSettings?: () => void;
-  onOpenTerms?: () => void;
+  onOpenTerms?: (tab?: 'terms' | 'privacy') => void;
   activePlanName?: string;
   unreadCount?: number;
   isProtected?: boolean;
@@ -161,12 +161,29 @@ export function ProfileGroupSections({
 
           <button
             type="button"
-            onClick={onOpenTerms}
-            className="flex w-full items-center justify-between py-3 text-left hover:bg-slate-50/50"
+            onClick={() => onOpenTerms?.('terms')}
+            className="flex w-full items-center justify-between py-3 text-left hover:bg-slate-50/50 cursor-pointer"
+          >
+            <div className="flex items-center gap-3">
+              <FileText className="h-4 w-4 text-slate-600" />
+              <span className="text-xs font-bold text-slate-800">Điều khoản sử dụng</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="rounded-full bg-slate-50 px-2 py-0.5 text-[10px] font-bold text-slate-600 border border-slate-200">
+                Cập nhật 2026
+              </span>
+              <ChevronRight className="h-4 w-4 text-slate-400" />
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onOpenTerms?.('privacy')}
+            className="flex w-full items-center justify-between py-3 text-left hover:bg-slate-50/50 cursor-pointer"
           >
             <div className="flex items-center gap-3">
               <ShieldCheck className="h-4 w-4 text-emerald-600" />
-              <span className="text-xs font-bold text-slate-800">Điều khoản &amp; Chính sách bảo mật</span>
+              <span className="text-xs font-bold text-slate-800">Chính sách bảo mật</span>
             </div>
             <div className="flex items-center gap-1.5">
               <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 border border-emerald-200">

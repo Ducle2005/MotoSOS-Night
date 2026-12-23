@@ -114,7 +114,7 @@ export function PickupSelectionStep({
             </span>
             <div className="min-w-0">
               <p className="truncate text-xs font-bold text-slate-900">Tại chỗ</p>
-              <p className="truncate text-[10px] text-slate-500">{userLocation.address}</p>
+              <p className="truncate text-[10px] text-slate-500">Vị trí GPS hiện tại</p>
             </div>
           </button>
 

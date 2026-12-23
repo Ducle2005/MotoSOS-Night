@@ -1,4 +1,5 @@
 import type { GeoCoord } from '../types/rescue';
+import { emitSecurityViolation, gpsIntegrityGuard, isAntiCheatEnabled } from './securityIntegrity';
 
 export interface GpsFix {
   coord: GeoCoord;
@@ -105,6 +106,11 @@ export function watchBestGpsPosition(
     try {
       watchId = navigator.geolocation.watchPosition(
         (pos) => {
+          const check = gpsIntegrityGuard.verifyPositionSample(pos);
+          if (!check.valid && isAntiCheatEnabled()) {
+            emitSecurityViolation('Phát hiện phần mềm giả lập vị trí (Fake GPS)', [check.reason || 'Tín hiệu GPS không hợp lệ']);
+            return;
+          }
           const rawAccuracy = pos.coords.accuracy;
           const accuracyMeters =
             typeof rawAccuracy === 'number' && Number.isFinite(rawAccuracy) && rawAccuracy > 0

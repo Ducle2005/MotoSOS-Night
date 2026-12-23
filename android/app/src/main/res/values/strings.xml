@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">MotoSOS</string>
+    <string name="title_activity_main">MotoSOS</string>
+    <string name="package_name">vn.motosos.night</string>
+    <string name="custom_url_scheme">vn.motosos.night</string>
+</resources>

@@ -1,38 +1,46 @@
-import { ChevronDown, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { ChevronDown, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 
 export function SafetyGuidelinesAccordion() {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
-    <div className="mx-4 mt-5 mb-6 overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
+    <div className="mx-4 mt-5 mb-6 overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-[0_8px_20px_-18px_rgba(15,23,42,0.4)]">
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className="flex w-full items-center justify-between p-4 text-left transition-colors hover:bg-slate-50/50"
+        aria-expanded={isOpen}
+        className="flex w-full items-center justify-between gap-2 p-3.5 text-left transition-colors hover:bg-emerald-50/40"
       >
-        <div className="flex items-center gap-2">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-600/10">
             <ShieldCheck className="h-4 w-4" aria-hidden="true" />
           </span>
-          <h3 className="text-xs font-bold text-slate-900">
-            Quy tắc xác minh thợ &amp; An toàn ban đêm
-          </h3>
+          <div className="min-w-0">
+            <h3 className="truncate text-[12px] font-bold text-slate-900">
+              Quy tắc xác minh thợ &amp; An toàn ban đêm
+            </h3>
+            <p className="text-[10.5px] text-slate-400">Xác minh 3 bước trước khi giao xe</p>
+          </div>
         </div>
-        <ChevronDown
-          className={`h-4 w-4 text-slate-400 transition-transform duration-200 ${
+        <span
+          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500 transition-transform duration-200 ${
             isOpen ? 'rotate-180' : ''
           }`}
-          aria-hidden="true"
-        />
+        >
+          <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+        </span>
       </button>
 
       {isOpen && (
-        <div className="space-y-3 border-t border-slate-100 p-4 pt-3 text-xs">
+        <div className="space-y-2.5 border-t border-slate-100 p-3.5 pt-3 text-[11.5px]">
           {/* Card 1: 3-step mechanic verification */}
           <div className="rounded-xl border border-emerald-100 bg-emerald-50/40 p-3">
-            <p className="font-bold text-emerald-800">
-              1. Xác minh 3 bước trước khi giao xe:
+            <p className="flex items-center gap-1.5 font-bold text-emerald-800">
+              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-emerald-600 text-[9px] font-black text-white">
+                1
+              </span>
+              Xác minh 3 bước trước khi giao xe
             </p>
             <ul className="mt-1.5 space-y-1 text-slate-600 leading-relaxed">
               <li className="flex items-start gap-1.5">
@@ -52,8 +60,11 @@ export function SafetyGuidelinesAccordion() {
 
           {/* Card 2: Night safety rules */}
           <div className="rounded-xl border border-amber-100 bg-amber-50/40 p-3">
-            <p className="font-bold text-amber-800">
-              2. Nguyên tắc dắt xe an toàn ban đêm:
+            <p className="flex items-center gap-1.5 font-bold text-amber-800">
+              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-amber-500 text-[9px] font-black text-white">
+                2
+              </span>
+              Nguyên tắc dắt xe an toàn ban đêm
             </p>
             <ul className="mt-1.5 space-y-1 text-slate-600 leading-relaxed">
               <li className="flex items-start gap-1.5">

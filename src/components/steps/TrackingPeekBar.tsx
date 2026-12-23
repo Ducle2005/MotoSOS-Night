@@ -3,7 +3,7 @@ import type { MechanicInfo } from '../../types/rescue';
 
 interface TrackingPeekBarProps {
   mechanic: MechanicInfo;
-  liveEtaMinutes: number;
+  etaMinutes: number;
   otp: string;
   onOpenChat: () => void;
   onExpand: () => void;
@@ -12,7 +12,7 @@ interface TrackingPeekBarProps {
 
 export function TrackingPeekBar({
   mechanic,
-  liveEtaMinutes,
+  etaMinutes,
   otp,
   onOpenChat,
   onExpand,
@@ -27,7 +27,9 @@ export function TrackingPeekBar({
     >
       <button
         type="button"
-        onClick={onExpand}
+        onClick={() => onExpand()}
+        onPointerDown={(e) => e.stopPropagation()}
+        onMouseDown={(e) => e.stopPropagation()}
         className="mx-auto flex h-3 w-12 items-center justify-center"
         aria-label="Mở rộng bảng điều khiển"
       >
@@ -45,7 +47,9 @@ export function TrackingPeekBar({
               <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
             </span>
             <p className="truncate text-xs font-bold text-slate-900">
-              Thợ {mechanicFirstName} tới sau {liveEtaMinutes}p • Mã OTP: <span className="font-mono text-emerald-700 font-extrabold">{otp}</span>
+              {etaMinutes <= 0
+                ? `Thợ ${mechanicFirstName} đã tới`
+                : `Thợ ${mechanicFirstName} tới sau ${etaMinutes}p`} • Mã OTP: <span className="font-mono text-emerald-700 font-extrabold">{otp}</span>
             </p>
           </div>
           <p className="mt-0.5 truncate text-[10.5px] text-slate-500">
@@ -77,7 +81,9 @@ export function TrackingPeekBar({
 
           <button
             type="button"
-            onClick={onExpand}
+            onClick={() => onExpand()}
+            onPointerDown={(e) => e.stopPropagation()}
+            onMouseDown={(e) => e.stopPropagation()}
             data-testid="peek-expand-btn"
             title="Mở rộng"
             className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-200/80 text-slate-600 hover:bg-slate-300 transition-colors ml-0.5"

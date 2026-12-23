@@ -201,7 +201,12 @@ export function useRescueOrderState() {
     setStep('idle'); setActiveTab('map');
   };
   const handleQuickIssue = (issue: IssueType) => {
-    clearOverlays(false); setSelectedIssue(issue); setEnteredFromQuickStations(false); setStep('issue'); setActiveTab('map');
+    clearOverlays(false);
+    setSelectedIssue(issue);
+    handleChangePickupMode('current_location');
+    setEnteredFromQuickStations(false);
+    setStep('pickup');
+    setActiveTab('map');
   };
   const handleQuickSos = () => {
     clearOverlays(false); setSelectedIssue('other'); setCustomNote('SOS khẩn cấp ban đêm');

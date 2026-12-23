@@ -3,6 +3,13 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { getSecuritySettings, normalizePhoneNumber, saveSecuritySettings } from '../../services/authService';
 import { EMERGENCY_CONTACT_KEY } from '../../types/profile';
+import {
+  detectEmulatorEnvironment,
+  emitSecurityViolation,
+  gpsIntegrityGuard,
+  isAntiCheatEnabled,
+  setAntiCheatEnabled,
+} from '../../utils/securityIntegrity';
 import { GrabToggle } from '../ui/GrabToggle';
 import type { BiometricPinMode } from './BiometricPinModal';
 
@@ -16,6 +23,7 @@ export function SettingsModal({ isOpen, onClose, onOpenBiometric }: Props) {
   const [sec, setSec] = useState(getSecuritySettings);
   const [faceEnrolled, setFaceEnrolled] = useState(false);
   const [authOnPurchase, setAuthOnPurchase] = useState(false);
+  const [antiCheat, setAntiCheat] = useState(isAntiCheatEnabled);
   const [autoGps, setAutoGps] = useState(true);
   const [autoSafeNight, setAutoSafeNight] = useState(true);
   const [emergencyPhone, setEmergencyPhone] = useState('0908412739');
@@ -30,6 +38,7 @@ export function SettingsModal({ isOpen, onClose, onOpenBiometric }: Props) {
       setSec(getSecuritySettings());
       setFaceEnrolled(localStorage.getItem('motosos_face_enrolled') === 'true');
       setAuthOnPurchase(localStorage.getItem('motosos_auth_on_purchase') === 'true');
+      setAntiCheat(isAntiCheatEnabled());
       setAutoGps(localStorage.getItem('motosos_auto_send_gps') !== 'false');
       setAutoSafeNight(localStorage.getItem('motosos_auto_safe_night') !== 'false');
       const p = localStorage.getItem(EMERGENCY_CONTACT_KEY) || '0908412739';
@@ -139,6 +148,42 @@ export function SettingsModal({ isOpen, onClose, onOpenBiometric }: Props) {
                   <p className="text-[11px] text-slate-500">Yêu cầu PIN/Face ID trước khi thanh toán</p>
                 </div>
                 <GrabToggle checked={authOnPurchase} onChange={(next) => { setAuthOnPurchase(next); localStorage.setItem('motosos_auth_on_purchase', String(next)); }} />
+              </div>
+
+              <div className="flex items-center justify-between py-2.5">
+                <div className="pr-2">
+                  <p className="text-xs font-bold text-slate-800">Chống Fake GPS &amp; Máy ảo</p>
+                  <p className="text-[11px] text-slate-500">Tự động chặn giả mạo tọa độ và trình giả lập khi điều phối</p>
+                </div>
+                <GrabToggle
+                  checked={antiCheat}
+                  onChange={(next) => {
+                    setAntiCheat(next);
+                    setAntiCheatEnabled(next);
+                    if (next) {
+                      gpsIntegrityGuard.reset();
+                      const emu = detectEmulatorEnvironment();
+                      if (emu.isEmulator) {
+                        emitSecurityViolation('Ứng dụng không hỗ trợ chạy trên trình giả lập / máy ảo', emu.reasons);
+                      } else if (typeof navigator !== 'undefined' && navigator.geolocation) {
+                        navigator.geolocation.getCurrentPosition(
+                          (pos) => {
+                            const check = gpsIntegrityGuard.verifyPositionSample(pos);
+                            if (!check.valid) {
+                              emitSecurityViolation('Phát hiện phần mềm giả lập vị trí (Fake GPS)', [check.reason || 'Tín hiệu GPS không hợp lệ']);
+                            } else {
+                              showToast('Thiết bị & GPS hợp lệ — Đã bật khiên bảo vệ');
+                            }
+                          },
+                          () => showToast('Đã bật chế độ Chống Fake GPS & Máy ảo'),
+                          { enableHighAccuracy: true, timeout: 4000 },
+                        );
+                      }
+                    } else {
+                      showToast('Đã tắt chế độ Chống Fake GPS & Máy ảo');
+                    }
+                  }}
+                />
               </div>
             </div>
           </section>

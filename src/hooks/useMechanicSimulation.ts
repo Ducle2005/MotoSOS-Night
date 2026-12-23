@@ -6,7 +6,7 @@ import type {
   RescueStep,
   TrackingStatus,
 } from '../types/rescue';
-import { fetchMechanicDrivingRoute } from '../utils/osrmApi';
+import { fetchMotorbikeRoute } from '../services/routingService';
 import { buildMechanicAutoReply } from '../utils/pricingAndSimLogic';
 
 interface UseMechanicSimulationArgs {
@@ -31,6 +31,7 @@ export function useMechanicSimulation({
   const [mechanicRoute, setMechanicRoute] = useState<GeoJsonLineString | null>(null);
   const [routeStartTimeMs, setRouteStartTimeMs] = useState<number | null>(null);
   const [initialEtaMinutes, setInitialEtaMinutes] = useState(5);
+  const [lockedTripSeconds, setLockedTripSeconds] = useState(300);
   const [liveEtaMinutes, setLiveEtaMinutes] = useState(5);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [isMechanicTyping, setIsMechanicTyping] = useState(false);
@@ -62,6 +63,7 @@ export function useMechanicSimulation({
       setMechanicRoute(null);
       setRouteStartTimeMs(null);
       setInitialEtaMinutes(5);
+      setLockedTripSeconds(300);
       setLiveEtaMinutes(5);
       setIsMechanicTyping(false);
       setChatMessages([]);
@@ -94,20 +96,20 @@ export function useMechanicSimulation({
       return;
     }
 
-    const controller = new AbortController();
-    fetchMechanicDrivingRoute(mechanicStartCoord, pickupCoord, controller.signal).then(
-      (res) => {
-        if (controller.signal.aborted) return;
-        fetchedForRouteKeyRef.current = routeKey;
-        const startEta = Math.max(4, res.durationMinutes);
-        setMechanicRoute(res.geometry);
-        setInitialEtaMinutes(startEta);
-        setLiveEtaMinutes(trackingStatus === 'accepted' ? startEta : 0);
-        setRouteStartTimeMs(performance.now());
-      },
-    );
+    let cancelled = false;
+    fetchMotorbikeRoute(mechanicStartCoord, pickupCoord).then((res) => {
+      if (cancelled) return;
+      fetchedForRouteKeyRef.current = routeKey;
+      setMechanicRoute(res.geometry);
+      setInitialEtaMinutes(res.initialEtaMinutes);
+      setLockedTripSeconds(res.lockedTripSeconds);
+      setLiveEtaMinutes(trackingStatus === 'accepted' ? res.initialEtaMinutes : 0);
+      setRouteStartTimeMs((prev) => prev ?? performance.now());
+    });
 
-    return () => controller.abort();
+    return () => {
+      cancelled = true;
+    };
   }, [
     step,
     trackingStatus,
@@ -173,10 +175,13 @@ export function useMechanicSimulation({
     mechanicRoute,
     routeStartTimeMs,
     initialEtaMinutes,
+    lockedTripSeconds,
     liveEtaMinutes,
     setLiveEtaMinutes,
     chatMessages,
+    setChatMessages,
     isMechanicTyping,
+    setIsMechanicTyping,
     sendChatMessage,
   };
 }

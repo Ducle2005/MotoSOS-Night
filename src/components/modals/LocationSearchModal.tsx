@@ -1,8 +1,8 @@
-import { Loader2, LocateFixed, MapPin, Search, X } from 'lucide-react';
+import { ChevronRight, Loader2, LocateFixed, MapPin, Search, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
+import { searchPlacesVN } from '../../services/locationService';
 import type { ActiveLocation, LocationSuggestion } from '../../types/rescue';
-import { fetchAddressAutocomplete } from '../../utils/geocodeApi';
 import { formatGpsAccuracyBadge } from '../../utils/gpsWatcher';
 import { LocationSuggestionList } from './LocationSuggestionList';
 
@@ -10,15 +10,17 @@ interface LocationSearchModalProps {
   isOpen: boolean;
   activeLocation: ActiveLocation;
   isLocatingGps: boolean;
+  locationError?: string | null;
   onSelectSuggestion: (suggestion: LocationSuggestion) => void;
-  onUseCurrentGps: () => Promise<void>;
+  onUseCurrentGps: () => Promise<boolean>;
+  onRequestPermission: () => void;
   onStartMapPinPicker: () => void;
   onClose: () => void;
 }
 
 export function LocationSearchModal({
-  isOpen, activeLocation, isLocatingGps,
-  onSelectSuggestion, onUseCurrentGps, onStartMapPinPicker, onClose,
+  isOpen, activeLocation, isLocatingGps, locationError,
+  onSelectSuggestion, onUseCurrentGps, onRequestPermission, onStartMapPinPicker, onClose,
 }: LocationSearchModalProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [query, setQuery] = useState('');
@@ -50,12 +52,10 @@ export function LocationSearchModal({
 
     const controller = new AbortController();
     setIsSearching(true);
+    // Debounce 350ms: gọi Geoapify Autocomplete (countrycode:vn + lang:vi + bias quanh vị trí thật).
     const debounceTimer = window.setTimeout(() => {
-      fetchAddressAutocomplete(
-        trimmed,
-        { lat: activeLocation.lat, lng: activeLocation.lng },
-        controller.signal,
-      )
+      if (controller.signal.aborted) return;
+      searchPlacesVN(trimmed, { lat: activeLocation.lat, lng: activeLocation.lng })
         .then((items) => {
           if (!controller.signal.aborted) {
             setSuggestions(items);
@@ -66,7 +66,7 @@ export function LocationSearchModal({
             setIsSearching(false);
           }
         });
-    }, 300);
+    }, 350);
 
     return () => {
       window.clearTimeout(debounceTimer);
@@ -77,8 +77,8 @@ export function LocationSearchModal({
   const accuracyBadge = formatGpsAccuracyBadge(activeLocation.accuracyMeters);
 
   const handleUseGpsClick = async () => {
-    await onUseCurrentGps();
-    onClose();
+    const resolved = await onUseCurrentGps();
+    if (resolved) onClose();
   };
 
   const handlePinOnMapClick = () => {
@@ -181,7 +181,7 @@ export function LocationSearchModal({
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <p className="text-sm font-bold text-emerald-900">
-                      {isLocatingGps ? 'Đang khóa tọa độ GPS chính xác...' : 'Sử dụng vị trí hiện tại của bạn'}
+                      Sử dụng vị trí hiện tại của bạn
                     </p>
                     {!isLocatingGps && accuracyBadge && (
                       <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 font-sans text-[10px] font-bold tabular-nums text-emerald-700">
@@ -191,7 +191,7 @@ export function LocationSearchModal({
                   </div>
                   <p className="mt-0.5 truncate text-xs text-emerald-700/85">
                     {isLocatingGps
-                      ? 'Thu thập tín hiệu vệ tinh có sai số nhỏ nhất'
+                      ? 'Đang xác định vị trí GPS chính xác...'
                       : activeLocation.isCurrentGPS
                         ? activeLocation.address
                         : 'Định vị lại qua GPS của thiết bị'}
@@ -214,6 +214,23 @@ export function LocationSearchModal({
                 </div>
               </button>
             </div>
+
+            {/* Chưa có quyền Vị trí: nút hành động trực tiếp thay cho khung cảnh báo thụ động cũ */}
+            {locationError && (
+              <div className="shrink-0 px-5 pb-2.5">
+                <button
+                  type="button"
+                  data-testid="location-permission-action"
+                  onClick={onRequestPermission}
+                  aria-label={locationError}
+                  className="flex w-full items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-left text-[11.5px] font-semibold leading-snug text-amber-800 transition-colors hover:border-amber-300 hover:bg-amber-100 active:scale-[0.99]"
+                >
+                  <LocateFixed className="h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
+                  <span className="flex-1">Bật quyền Vị trí để định vị chính xác</span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
+                </button>
+              </div>
+            )}
 
             {/* Autocomplete suggestions list */}
             <div className="flex-1 overflow-y-auto px-5 py-3 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">

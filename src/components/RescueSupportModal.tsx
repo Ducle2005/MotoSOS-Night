@@ -1,6 +1,7 @@
-import { AlertCircle, CheckCircle2, Phone, Share2, X } from 'lucide-react';
-import { useState } from 'react';
+import { AlertCircle, Check, CheckCircle2, Copy, Phone, Share2, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useNotifications } from '../context/NotificationContext';
 import type { ActiveRescueInfo, GeoCoord, MechanicInfo } from '../types/rescue';
 import { computeHaversineMeters } from '../utils/rescueLogic';
 import { buildSosSharePayload, getExactUserCoordinates, shareViaZalo } from '../utils/sosLocationShare';
@@ -16,6 +17,7 @@ export interface RescueSupportTicket {
 export interface RescueSupportModalProps {
   isOpen: boolean;
   onClose: () => void;
+  orderId?: string;
   activeRescue?: ActiveRescueInfo | null;
   mechanic?: MechanicInfo;
   userCoord?: GeoCoord;
@@ -35,13 +37,48 @@ const ISSUE_OPTIONS: { id: SupportIssueType; title: string; desc: string }[] = [
   { id: 'force_cancel', title: 'Cần hủy chuyến bất khả kháng', desc: 'Chấp nhận phí hỗ trợ công thợ di chuyển 30.000đ' },
 ];
 
+const TICKET_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+
+/** Sinh mã yêu cầu hỗ trợ chuẩn Grab (#SOS- + 6 ký tự dễ đọc, bỏ 0/O, 1/I). */
+export function generateSupportTicketId(): string {
+  let suffix = '';
+  for (let i = 0; i < 6; i += 1) {
+    suffix += TICKET_ALPHABET[Math.floor(Math.random() * TICKET_ALPHABET.length)];
+  }
+  return `#SOS-${suffix}`;
+}
+
 export function RescueSupportModal({
-  isOpen, onClose, activeRescue, mechanic, userCoord, mechanicCoord, pickupCoord,
+  isOpen, onClose, orderId, activeRescue, mechanic, userCoord, mechanicCoord, pickupCoord,
   gpsGapMeters, onUnlockCancel, onForceCancel, onSubmitTicket, onShareZalo,
 }: RescueSupportModalProps) {
+  const notif = useNotifications();
   const [selectedIssue, setSelectedIssue] = useState<SupportIssueType>('not_arrived');
   const [note, setNote] = useState('');
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [ticketId, setTicketId] = useState<string>('');
+  const [isCopied, setIsCopied] = useState(false);
+
+  const tripKey = orderId || (activeRescue?.otpCode ? `MS_${activeRescue.otpCode}` : 'default');
+  const ticketStorageKey = `motosos_support_ticket_${tripKey}`;
+
+  useEffect(() => {
+    if (!isOpen || typeof window === 'undefined') return;
+    try {
+      const saved = window.localStorage.getItem(ticketStorageKey);
+      if (saved) {
+        setTicketId(saved);
+        setIsSubmitted(true);
+      } else {
+        setTicketId('');
+        setIsSubmitted(false);
+      }
+    } catch {
+      setTicketId('');
+      setIsSubmitted(false);
+    }
+    setIsCopied(false);
+  }, [isOpen, ticketStorageKey]);
 
   if (!isOpen || typeof document === 'undefined') return null;
 
@@ -64,7 +101,30 @@ export function RescueSupportModal({
       onForceCancel ? onForceCancel(30000) : onUnlockCancel?.();
       onClose(); return;
     }
+    const newTicketId = ticketId || generateSupportTicketId();
+    setTicketId(newTicketId);
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(ticketStorageKey, newTicketId);
+      } catch {}
+    }
+    const issueTitle = ISSUE_OPTIONS.find((o) => o.id === selectedIssue)?.title || 'Yêu cầu hỗ trợ';
+    notif.triggerNotification({
+      title: `Đã tiếp nhận hỗ trợ ${newTicketId}`,
+      message: `${issueTitle} (${orderCode}) — CSKH MotoSOS đang xử lý và sẽ gọi lại trong 30 giây.`,
+      type: 'rescue',
+      targetTab: 'map',
+    });
     setIsSubmitted(true);
+  };
+
+  const handleCopyTicket = () => {
+    if (!ticketId) return;
+    try {
+      void navigator.clipboard?.writeText(ticketId);
+    } catch {}
+    setIsCopied(true);
+    window.setTimeout(() => setIsCopied(false), 2000);
   };
 
   const handleZalo = async () => {
@@ -108,10 +168,26 @@ export function RescueSupportModal({
             <p className="text-xs text-slate-600 mt-2 leading-relaxed">
               Tổng đài CSKH MotoSOS đang trực tiếp can thiệp và bảo vệ quyền lợi của bạn. Nhân viên điều phối sẽ gọi lại trong vòng 30 giây.
             </p>
-            <div className="mt-3.5 py-1.5 px-3.5 rounded-xl bg-[#F4F8F6] border border-emerald-600/15 text-[11px] font-semibold text-[#13693E]">
-              Mã yêu cầu: #{Math.random().toString(36).substring(2, 7).toUpperCase()} • Đang xử lý
-            </div>
-            <button type="button" onClick={() => { setIsSubmitted(false); onClose(); }} className="w-full mt-5 py-3 rounded-xl bg-[#13693E] hover:bg-[#0F5C36] text-white font-extrabold text-xs">
+            <button
+              type="button"
+              onClick={handleCopyTicket}
+              data-testid="support-ticket-id-pill"
+              title="Nhấn để sao chép mã yêu cầu"
+              className="mt-3.5 inline-flex items-center gap-1.5 py-1.5 px-3.5 rounded-xl bg-[#F4F8F6] hover:bg-emerald-100/70 border border-emerald-600/20 text-[11px] font-mono font-bold tabular-nums text-[#13693E] transition-colors active:scale-95 cursor-pointer"
+            >
+              {isCopied ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
+                  <span>Đã sao chép mã • {ticketId}</span>
+                </>
+              ) : (
+                <>
+                  <span>Mã yêu cầu: {ticketId} • Đang xử lý</span>
+                  <Copy className="w-3 h-3 opacity-70 shrink-0" aria-hidden="true" />
+                </>
+              )}
+            </button>
+            <button type="button" onClick={onClose} className="w-full mt-5 py-3 rounded-xl bg-[#13693E] hover:bg-[#0F5C36] text-white font-extrabold text-xs cursor-pointer">
               Đã hiểu & Quay lại
             </button>
           </div>

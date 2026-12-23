@@ -62,9 +62,9 @@ export function ActivityTab({
   }, [history, filterTab]);
 
   return (
-    <div className="relative flex-1 overflow-y-auto bg-white pb-24 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+    <div className="flex flex-col h-full min-h-0 overflow-hidden bg-white">
       {/* 1. Header Trắng Tinh Gọn & Thanh Thống Kê Mảnh */}
-      <header className="sticky top-0 z-10 bg-white/95 backdrop-blur-md">
+      <header className="shrink-0 z-10 bg-white">
         <div className="px-4 pt-4 pb-2 flex items-center justify-between">
           <h1 className="text-[20px] font-extrabold text-slate-950 tracking-tight">Hoạt động</h1>
           <button
@@ -106,7 +106,9 @@ export function ActivityTab({
         </div>
       </header>
 
-      {/* 2. Chuyến Đang Diễn Ra (Nếu có) */}
+      {/* 2. Vùng cuộn: Chuyến Đang Diễn Ra + Danh Sách Lịch Sử */}
+      <div className="flex-1 overflow-y-auto pb-24 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+      {/* Chuyến Đang Diễn Ra (Nếu có) */}
       {isActiveRescue && (
         <div className="mx-4 mt-3 p-3 rounded-2xl bg-[#E6F4EC] border border-[#13693E]/25 flex items-center justify-between shadow-xs">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -197,6 +199,7 @@ export function ActivityTab({
           </div>
         )}
       </section>
+      </div>
 
       {/* 4. Modal Biên Lai Chi Tiết */}
       <RescueReceiptModal

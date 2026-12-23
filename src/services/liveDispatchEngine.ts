@@ -16,7 +16,7 @@ export interface CreateOrderParams {
 export interface LiveOrderCallbacks {
   onStatusChange?: (status: LiveOrderStatus, order: Record<string, unknown>, mechanic?: MechanicInfo | null) => void;
   onMessageReceived?: (message: { id: string; senderRole: 'customer' | 'mechanic'; content: string; createdAt: string }) => void;
-  onGpsTelemetry?: (coords: { lat: number; lng: number; etaMinutes: number }) => void;
+  onGpsTelemetry?: (coords: { lat: number; lng: number; etaMinutes: number; etaSeconds?: number }) => void;
   onLocationUpdate?: (lat: number, lng: number) => void;
 }
 
@@ -131,8 +131,10 @@ export function subscribeLiveOrder(orderId: string, callbacks: LiveOrderCallback
 
   const teleChannel = client.channel(`order:${orderId}`)
     .on('broadcast', { event: 'gps_telemetry' }, ({ payload }) => {
-      const { lat, lng, etaMinutes } = payload as { lat: number; lng: number; etaMinutes: number };
-      callbacks.onGpsTelemetry?.({ lat, lng, etaMinutes });
+      const { lat, lng, etaMinutes, etaSeconds } = payload as {
+        lat: number; lng: number; etaMinutes: number; etaSeconds?: number;
+      };
+      callbacks.onGpsTelemetry?.({ lat, lng, etaMinutes, etaSeconds });
       interpolator?.pushTarget(lat, lng);
     })
     .subscribe();
@@ -144,6 +146,23 @@ export function subscribeLiveOrder(orderId: string, callbacks: LiveOrderCallback
   };
 }
 
+const REHYDRATE_ACTIVE_MAX_AGE_MS = 2 * 60 * 60 * 1000; // 2 giờ
+
+export function isRehydratableOrder(order: Record<string, unknown>, nowMs = Date.now()): boolean {
+  const status = String(order.status || '').toUpperCase();
+  if (status !== 'EN_ROUTE' && status !== 'ARRIVED') {
+    // Không tự động khôi phục đơn SEARCHING cũ/chưa có thợ nhận để tránh
+    // gây hiểu lầm là vừa bấm qua tab Bản đồ đã tự động đặt cứu hộ.
+    return false;
+  }
+  const createdAtRaw = order.created_at;
+  if (!createdAtRaw) return false;
+  const createdAtMs = new Date(String(createdAtRaw)).getTime();
+  if (Number.isNaN(createdAtMs)) return false;
+  const ageMs = nowMs - createdAtMs;
+  return ageMs >= 0 && ageMs <= REHYDRATE_ACTIVE_MAX_AGE_MS;
+}
+
 export async function rehydrateActiveOrder(customerIdParam?: string) {
   if (!supabase) return null;
   const customerId = customerIdParam || (await getOrCreateCustomerId());
@@ -151,13 +170,14 @@ export async function rehydrateActiveOrder(customerIdParam?: string) {
     .from('rescue_orders')
     .select('*, mechanics(*)')
     .eq('customer_id', customerId)
-    .in('status', ['SEARCHING', 'EN_ROUTE', 'ARRIVED'])
+    .in('status', ['EN_ROUTE', 'ARRIVED'])
     .order('created_at', { ascending: false })
     .limit(1)
     .maybeSingle();
 
   if (error || !data) return null;
   const orderData = data as Record<string, unknown>;
+  if (!isRehydratableOrder(orderData)) return null;
   const mechanicData = (orderData.mechanics || orderData.mechanic) as Record<string, unknown> | null;
   const mechanic = mechanicData ? mapDbMechanicToInfo(mechanicData, Number(orderData.eta_minutes || 5)) : null;
   return { order: orderData, mechanic };
@@ -198,4 +218,28 @@ export async function sendLiveMessage(orderId: string, senderRole: 'customer' | 
   }).select().single();
   if (error) throw error;
   return data;
+}
+
+export interface LiveChatMessage {
+  id: string;
+  senderRole: 'customer' | 'mechanic';
+  content: string;
+  createdAt: string;
+}
+
+/** Nạp lại toàn bộ lịch sử chat của một đơn cứu hộ (dùng khi F5 / mở lại app). */
+export async function fetchLiveMessages(orderId: string): Promise<LiveChatMessage[]> {
+  if (!supabase) return [];
+  const { data, error } = await supabase
+    .from('rescue_messages')
+    .select('*')
+    .eq('order_id', orderId)
+    .order('created_at', { ascending: true });
+  if (error || !data) return [];
+  return data.map((row) => ({
+    id: String(row.id),
+    senderRole: row.sender_role as 'customer' | 'mechanic',
+    content: String(row.content),
+    createdAt: String(row.created_at),
+  }));
 }

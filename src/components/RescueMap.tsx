@@ -24,13 +24,17 @@ import type {
 import {
   ensurePoisLayers,
   ensureRescueRouteLayers,
+  fitMapBoundsSafely,
   fitSafeHavenBounds,
   getViewportPadding,
+  restoreRouteLayers,
   setAccuracyCircleGeoJson,
+  setSafetyRouteGeometry,
 } from './map/mapLayers';
 import { CenterPinOverlay } from './map/CenterPinOverlay';
 import { createUserMarkerElement } from './map/mapMarkers';
 import { registerMotoSosMapIcons } from '../utils/mapPinIcons';
+import { computeBoundsBox } from '../utils/rescueLogic';
 
 setWorkerUrl(maplibreWorkerUrl);
 
@@ -47,8 +51,14 @@ interface RescueMapProps {
   mapFilter: MapLayerFilter; pickupMode: PickupMode; pickupCoord: GeoCoord;
   walkingRoute?: GeoJsonLineString | null; gasRoute?: GeoJsonLineString | null; policeRoute?: GeoJsonLineString | null;
   mechanicRoute: GeoJsonLineString | null; routeStartTimeMs: number | null; initialEtaMinutes: number;
+  lockedTripSeconds?: number;
+  liveEtaMinutes?: number; liveEtaSeconds?: number | null; liveCoord?: GeoCoord | null; isLiveMode?: boolean;
   step: RescueStep; trackingStatus: TrackingStatus; mechanic: MechanicInfo; recenterSignal: number;
   zoomSafeRouteSignal?: number;
+  /** Yêu cầu bay tới một toạ độ cụ thể (GPS thật vừa đo hoặc địa điểm vừa chọn). */
+  focusTarget?: { lat: number; lng: number; zoom: number; seq: number } | null;
+  /** Tuyến "Đường đi" tới Trạm An Toàn (xanh dương #2563EB). */
+  safetyRoute?: GeoJsonLineString | null;
   isPinPickerMode?: boolean; isPinDragging?: boolean; isMapTabActive?: boolean;
   onSelectStation: (stationId: string) => void; onInspectPlace: (place: InspectedPlace) => void;
   onSelectGasStation: (stationId: string | null) => void; onSelectPoliceStation: (stationId: string | null) => void;
@@ -62,7 +72,9 @@ export function RescueMap(props: RescueMapProps) {
     selectedDestination, selectedStationId, inspectedPlace,
     activeRouteGeoJson, inspectRoute, mapFilter,
     pickupMode, pickupCoord, mechanicRoute, routeStartTimeMs,
-    initialEtaMinutes, step, trackingStatus, mechanic, recenterSignal, zoomSafeRouteSignal,
+    initialEtaMinutes, lockedTripSeconds, liveEtaMinutes, liveEtaSeconds, liveCoord, isLiveMode = false,
+    step, trackingStatus, mechanic, recenterSignal, zoomSafeRouteSignal, focusTarget,
+    safetyRoute,
     isPinPickerMode = false, isPinDragging = false,
     onSelectStation, onInspectPlace, onSelectGasStation, onSelectPoliceStation,
     onPinMoveStart, onPinMoveEnd, onEtaMinuteChange, onMechanicApproaching, onMechanicArrived,
@@ -74,7 +86,8 @@ export function RescueMap(props: RescueMapProps) {
 
   const mechanicMarkerRef = useRescueMapMechanicOverlay({
     mapRef, containerRef, mapReady, step, trackingStatus, mechanicRoute,
-    routeStartTimeMs, initialEtaMinutes, pickupCoord, mechanicName: mechanic.name,
+    routeStartTimeMs, initialEtaMinutes, lockedTripSeconds, pickupCoord, mechanicName: mechanic.name,
+    liveCoord, isLiveMode, liveEtaMinutes, liveEtaSeconds,
     onEtaMinuteChange, onMechanicApproaching, onMechanicArrived,
   });
 
@@ -114,13 +127,18 @@ export function RescueMap(props: RescueMapProps) {
       trackResize: true,
     });
 
-    const handleStyleData = () => registerMotoSosMapIcons(map);
+    const handleStyleData = () => {
+      registerMotoSosMapIcons(map);
+      // MapLibre xoá source/layer mỗi lần nạp lại style → khôi phục tuyến đường ngay.
+      restoreRouteLayers(map);
+    };
     map.on('styledata', handleStyleData);
 
     map.on('load', () => {
       registerMotoSosMapIcons(map);
       ensureRescueRouteLayers(map);
       ensurePoisLayers(map);
+      restoreRouteLayers(map);
       map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
       map.jumpTo({
         center: [userLocation.coord.lng, userLocation.coord.lat],
@@ -188,6 +206,39 @@ export function RescueMap(props: RescueMapProps) {
       duration: 600,
     });
   }, [userLocation.coord.lat, userLocation.coord.lng, recenterSignal, mapReady]);
+
+  // Bay tới toạ độ GPS thật / địa điểm vừa chọn: zoom 16.5 khi bấm nút GPS, 17 khi chọn gợi ý.
+  const prevFocusSeqRef = useRef(0);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !focusTarget) return;
+    if (prevFocusSeqRef.current === focusTarget.seq) return;
+    prevFocusSeqRef.current = focusTarget.seq;
+    map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
+    map.flyTo({
+      center: [focusTarget.lng, focusTarget.lat],
+      zoom: focusTarget.zoom,
+      padding: getViewportPadding(containerRef.current, false),
+      duration: 700,
+    });
+  }, [focusTarget, mapReady]);
+
+  // Tuyến "Đường đi" tới Trạm An Toàn: vẽ xanh dương #2563EB và căn khung nhìn trọn 2 điểm.
+  const lastSafetyFitKeyRef = useRef('');
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    setSafetyRouteGeometry(map, safetyRoute ?? null);
+    if (!safetyRoute || safetyRoute.coordinates.length < 2) return;
+    const coords = safetyRoute.coordinates;
+    const first = coords[0];
+    const last = coords[coords.length - 1];
+    const fitKey = `${coords.length}:${first[0].toFixed(4)},${first[1].toFixed(4)}:${last[0].toFixed(4)},${last[1].toFixed(4)}`;
+    if (lastSafetyFitKeyRef.current === fitKey) return;
+    lastSafetyFitKeyRef.current = fitKey;
+    const bounds = computeBoundsBox(coords);
+    if (bounds) fitMapBoundsSafely(map, containerRef.current, bounds, 16, 550);
+  }, [safetyRoute, mapReady]);
 
   const prevZoomRouteRef = useRef(zoomSafeRouteSignal);
   useEffect(() => {

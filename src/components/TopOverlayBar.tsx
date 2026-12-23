@@ -1,9 +1,10 @@
-import { ArrowLeft, RotateCcw, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, RotateCcw, ShieldCheck, Zap } from 'lucide-react';
 import type { RescueStep, TrackingStatus } from '../types/rescue';
 
 interface TopOverlayBarProps {
   step: RescueStep;
   trackingStatus: TrackingStatus;
+  etaMinutes?: number;
   isOffline?: boolean;
   onToggleOffline?: () => void;
   onBackToHome: () => void;
@@ -14,6 +15,7 @@ interface TopOverlayBarProps {
 export function TopOverlayBar({
   step,
   trackingStatus,
+  etaMinutes = 0,
   isOffline = false,
   onToggleOffline,
   onBackToHome,
@@ -30,23 +32,27 @@ export function TopOverlayBar({
   };
 
   return (
-    <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-1.5 px-3 pt-3 pb-2">
-      <div className="pointer-events-auto flex items-center gap-1.5">
-        <button
-          type="button"
-          onClick={onBackToHome}
-          aria-label="Quay về Trang chủ"
-          className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-md shadow-slate-900/10 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-        </button>
-
-        <div className="flex h-9 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 shadow-md shadow-slate-900/10">
+    <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-2 px-3 pt-3 pb-2">
+      <div className="pointer-events-auto flex items-center gap-2">
+        <div className="flex h-9 items-center gap-1 rounded-full border border-slate-200/80 bg-white/95 pl-1 pr-2.5 shadow-[0_6px_16px_-10px_rgba(15,23,42,0.5)] backdrop-blur">
+          <button
+            type="button"
+            onClick={onBackToHome}
+            aria-label="Quay về Trang chủ"
+            className="flex h-7 w-7 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <span className="h-4 w-px bg-slate-200" aria-hidden="true" />
           <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white">
             <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
           </span>
-          <p className="text-xs font-extrabold tracking-tight text-slate-900 whitespace-nowrap">
-            MotoSOS
+          <p className="text-[12px] font-extrabold tracking-tight text-slate-900 whitespace-nowrap">
+            {step === 'tracking' && (trackingStatus === 'accepted' || trackingStatus === 'arrived')
+              ? (etaMinutes <= 0 || trackingStatus === 'arrived'
+                  ? 'Thợ đã tới điểm hẹn'
+                  : `Thợ đang tới • ${etaMinutes} phút`)
+              : 'MotoSOS'}
           </p>
         </div>
       </div>
@@ -58,19 +64,17 @@ export function TopOverlayBar({
             onClick={onToggleOffline}
             data-testid="network-status-btn"
             aria-label={isOffline ? 'Chế độ Offline (bấm để kết nối lại)' : 'Đang có mạng 4G (bấm để thử giả lập Offline)'}
-            className={`flex h-9 items-center gap-1.5 rounded-full border px-2.5 shadow-md shadow-slate-900/10 transition-all active:scale-95 ${
+            className={`flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-bold shadow-[0_6px_16px_-10px_rgba(15,23,42,0.5)] transition-all active:scale-95 ${
               isOffline
-                ? 'border-amber-400/80 bg-amber-50 text-amber-700 ring-1 ring-amber-400'
-                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                ? 'border-amber-300/70 bg-amber-50 text-amber-700'
+                : 'border-slate-200/80 bg-white/95 text-slate-700 hover:bg-slate-50'
             }`}
           >
             <span className="relative flex h-2 w-2 shrink-0">
               {isOffline && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-75" />}
               <span className={`relative inline-flex h-2 w-2 rounded-full ${isOffline ? 'bg-amber-400' : 'bg-emerald-500'}`} />
             </span>
-            <span className="text-[11px] font-bold tracking-tight">
-              {isOffline ? 'Offline' : '4G'}
-            </span>
+            <span>{isOffline ? 'Offline' : '4G'}</span>
           </button>
         )}
 
@@ -79,7 +83,7 @@ export function TopOverlayBar({
             type="button"
             onClick={onOpenScopeApproval}
             data-testid="test-scope-approval-btn"
-            className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 text-xs font-bold text-amber-700 shadow-md shadow-slate-900/10 transition-colors hover:bg-amber-100 active:scale-95 whitespace-nowrap"
+            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-amber-300/70 bg-amber-50 px-2.5 text-[11px] font-bold text-amber-700 shadow-[0_6px_16px_-10px_rgba(15,23,42,0.5)] transition-colors hover:bg-amber-100 active:scale-95 whitespace-nowrap"
           >
             <span>+ Báo phát sinh</span>
           </button>
@@ -89,10 +93,13 @@ export function TopOverlayBar({
           type="button"
           onClick={onDemoAdvance}
           aria-label={getDemoLabel()}
-          className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full border border-emerald-200 bg-white px-3 text-xs font-semibold text-emerald-700 shadow-md shadow-slate-900/10 transition-colors hover:border-emerald-400 hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 active:scale-[0.98] whitespace-nowrap"
+          title={getDemoLabel()}
+          className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-slate-200/80 bg-white/95 px-2.5 text-[11px] font-semibold text-slate-600 shadow-[0_6px_16px_-10px_rgba(15,23,42,0.5)] transition-colors hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 active:scale-95 whitespace-nowrap"
         >
-          {step === 'tracking' && trackingStatus === 'completed' && (
-            <RotateCcw className="h-3 w-3 shrink-0" aria-hidden="true" />
+          {step === 'tracking' && trackingStatus === 'completed' ? (
+            <RotateCcw className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
+          ) : (
+            <Zap className="h-3.5 w-3.5 shrink-0 text-amber-500" aria-hidden="true" />
           )}
           <span>{getDemoLabel()}</span>
         </button>

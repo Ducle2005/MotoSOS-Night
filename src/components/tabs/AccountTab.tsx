@@ -19,7 +19,7 @@ import { ProfileGroupSections } from '../profile/ProfileGroupSections';
 import { ProfileSavingsBanner } from '../profile/ProfileSavingsBanner';
 import { ProfileShortcutGrid } from '../profile/ProfileShortcutGrid';
 import { SavedAddressesModal } from '../profile/SavedAddressesModal';
-import { TermsOfServiceModal } from '../TermsOfServiceModal';
+import { type LegalTab, TermsOfServiceModal } from '../TermsOfServiceModal';
 
 export interface AccountTabProps {
   onNavigateToActivity: () => void;
@@ -51,7 +51,7 @@ export function AccountTab({
   const [isSosOpen, setIsSosOpen] = useState(false);
   const [benefitModal, setBenefitModal] = useState<'membership' | 'tier' | null>(null);
   const [isAddressesOpen, setIsAddressesOpen] = useState(false);
-  const [isTermsOpen, setIsTermsOpen] = useState(false);
+  const [legalTab, setLegalTab] = useState<LegalTab | null>(null);
   const [isMembershipHubOpen, setIsMembershipHubOpen] = useState(false);
   const [isNotifModalOpen, setIsNotifModalOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -96,14 +96,29 @@ export function AccountTab({
       {/* 1. Header Khối Thông Tin Cá Nhân */}
       <section className="bg-white px-5 pt-7 pb-4 border-b border-slate-100 shadow-2xs">
         <button type="button" onClick={() => setIsEditProfileOpen(true)} className="flex w-full items-center justify-between text-left active:opacity-75 transition-opacity">
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl font-bold tracking-tight text-slate-900">{profile.fullName}</h1>
-              {currentUser?.isGuest && (
-                <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">Khách</span>
-              )}
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            {currentUser?.avatarUrl && (
+              <img
+                src={currentUser.avatarUrl}
+                alt={profile.fullName}
+                referrerPolicy="no-referrer"
+                className="h-11 w-11 shrink-0 rounded-full border border-emerald-200 object-cover shadow-2xs"
+              />
+            )}
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <h1 className="truncate text-xl font-bold tracking-tight text-slate-900">{profile.fullName}</h1>
+                {currentUser?.isGuest && (
+                  <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">Khách</span>
+                )}
+                {currentUser?.authProvider === 'google' && (
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold">Google</span>
+                )}
+              </div>
+              <p className="mt-0.5 truncate text-xs text-slate-500">
+                {profile.phone || currentUser?.email || 'Chưa cập nhật SĐT'} • {profile.bikeModel}
+              </p>
             </div>
-            <p className="mt-0.5 text-xs text-slate-500">{profile.phone} • {profile.bikeModel}</p>
           </div>
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-50 text-slate-400">
             <ChevronRight className="h-5 w-5" />
@@ -128,7 +143,7 @@ export function AccountTab({
           onOpenAddresses={() => setIsAddressesOpen(true)}
           onOpenNotifications={() => setIsNotifModalOpen(true)}
           onOpenSettings={() => setIsSettingsOpen(true)}
-          onOpenTerms={() => setIsTermsOpen(true)}
+          onOpenTerms={(tab = 'terms') => setLegalTab(tab)}
           activePlanName={getMembershipPlan(activePlanId).name}
           unreadCount={notif.unreadCount}
           isProtected={isProtected}
@@ -163,7 +178,7 @@ export function AccountTab({
       <SettingsModal isOpen={isSettingsOpen} onClose={() => { setIsSettingsOpen(false); setSecSettings(getSecuritySettings()); }} onOpenBiometric={(mode) => setBiometricModal({ isOpen: true, mode })} />
       <BiometricPinModal isOpen={biometricModal.isOpen} mode={biometricModal.mode} onClose={() => setBiometricModal({ isOpen: false, mode: 'face' })} onSuccess={() => { setBiometricModal({ isOpen: false, mode: 'face' }); setSecSettings(getSecuritySettings()); }} />
       <MembershipHubModal isOpen={isMembershipHubOpen} initialTab="my_plan" onClose={() => setIsMembershipHubOpen(false)} />
-      <TermsOfServiceModal isOpen={isTermsOpen} onClose={() => setIsTermsOpen(false)} />
+      <TermsOfServiceModal isOpen={legalTab !== null} initialTab={legalTab ?? 'terms'} onClose={() => setLegalTab(null)} />
       <ProfileEditModal isOpen={isEditProfileOpen} profile={profile} onSave={handleUpdateProfile} onClose={() => setIsEditProfileOpen(false)} />
       <PaymentMethodModal isOpen={isPaymentOpen} currentPayment={profile.defaultPayment} onSelectPayment={(m) => handleUpdateProfile({ ...profile, defaultPayment: m })} onClose={() => setIsPaymentOpen(false)} />
       <MyVehicleModal isOpen={isVehicleOpen} profile={profile} onSaveVehicle={(v) => handleUpdateProfile({ ...profile, ...v })} onClose={() => setIsVehicleOpen(false)} />

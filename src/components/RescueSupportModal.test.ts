@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test, { describe } from 'node:test';
-import type { SupportIssueType } from './RescueSupportModal';
+import { generateSupportTicketId, type SupportIssueType } from './RescueSupportModal';
 
 describe('RescueSupportModal logic and issue handling', () => {
   const evaluateSupportIssueAction = (
@@ -60,5 +60,17 @@ describe('RescueSupportModal logic and issue handling', () => {
     const action = evaluateSupportIssueAction('overcharge', 50);
     assert.equal(action.compensationFee, 0);
     assert.equal(action.canFreeCancel, false);
+  });
+
+  test('generateSupportTicketId generates #SOS- plus 6 unambiguous uppercase alphanumeric characters', () => {
+    for (let i = 0; i < 20; i += 1) {
+      const id = generateSupportTicketId();
+      assert.match(id, /^#SOS-[2-9A-HJ-NP-Z]{6}$/);
+      const suffix = id.slice(5);
+      assert.equal(suffix.includes('0'), false);
+      assert.equal(suffix.includes('O'), false);
+      assert.equal(suffix.includes('1'), false);
+      assert.equal(suffix.includes('I'), false);
+    }
   });
 });

@@ -1,4 +1,5 @@
-import { Check, Fuel, Loader2, Phone, Shield, ShieldCheck, Wrench } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, Fuel, Loader2, Phone, Shield, ShieldCheck, Wrench } from 'lucide-react';
+import { useState } from 'react';
 import type {
   GasStation,
   InspectedPlace,
@@ -65,6 +66,7 @@ export function Step2PlaceListPicker({
 
   rawList.sort((a, b) => a.distance - b.distance);
   const filteredPlaces = deduplicateStep2Places(rawList);
+  const [showAll, setShowAll] = useState(false);
 
   if (filteredPlaces.length === 0) {
     return (
@@ -77,28 +79,48 @@ export function Step2PlaceListPicker({
     );
   }
 
+  const getRowItemId = (row: Step2RowItem): string => {
+    if (row.kind === 'repair_shop') return row.shop.id;
+    if (row.kind === 'police_station') return row.policeStation.id;
+    if (row.kind === 'gas_station') return row.gasStation.id;
+    return row.station.id;
+  };
+
+  // Mặc định làm nổi bật trạm gần nhất nếu user chưa bấm chọn thủ công
+  const effectiveSelectedId = selectedStationId || getRowItemId(filteredPlaces[0]);
+  const visiblePlaces = showAll ? filteredPlaces : filteredPlaces.slice(0, 2);
+
   return (
     <div className="mt-2 rounded-2xl border border-slate-200 bg-slate-50/75 p-2">
-      <div className="flex items-center justify-between px-1.5 pb-1">
-        <p className="text-[11px] font-bold text-slate-700">
-          Địa điểm gần bạn ({filteredPlaces.length} kết quả):
-        </p>
-        {isLoadingRoute && (
-          <Loader2
-            className="h-3.5 w-3.5 animate-spin text-emerald-600"
-            aria-label="Đang tìm tuyến đường"
-          />
+      <div className="flex items-center justify-between gap-2 px-1.5 pb-1.5">
+        <div className="flex items-center gap-1.5">
+          <p className="text-[11px] font-bold text-slate-700">
+            Trạm gần bạn ({filteredPlaces.length})
+          </p>
+          {isLoadingRoute && (
+            <Loader2
+              className="h-3.5 w-3.5 animate-spin text-emerald-600"
+              aria-label="Đang tìm tuyến đường"
+            />
+          )}
+        </div>
+        {filteredPlaces.length > 2 && (
+          <button
+            type="button"
+            onClick={() => setShowAll((prev) => !prev)}
+            className="inline-flex items-center gap-0.5 rounded-full bg-white border border-slate-200 px-2 py-0.5 text-[10.5px] font-bold text-emerald-700 hover:bg-emerald-50 active:scale-95 transition-all cursor-pointer"
+          >
+            <span>{showAll ? 'Thu gọn' : `Xem thêm (${filteredPlaces.length - 2})`}</span>
+            {showAll ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+          </button>
         )}
       </div>
 
-      <div
-        data-testid="step2-place-list"
-        className="max-h-[140px] space-y-2 overflow-y-auto pr-1 [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-300"
-      >
-        {filteredPlaces.map((row) => {
+      <div data-testid="step2-place-list" className="space-y-1.5">
+        {visiblePlaces.map((row) => {
           if (row.kind === 'repair_shop') {
             const shop = row.shop;
-            const isSelected = Boolean(selectedStationId && shop.id === selectedStationId);
+            const isSelected = shop.id === effectiveSelectedId;
 
             return (
               <div
@@ -146,7 +168,7 @@ export function Step2PlaceListPicker({
 
           if (row.kind === 'police_station') {
             const p = row.policeStation;
-            const isSelected = Boolean(selectedStationId && p.id === selectedStationId);
+            const isSelected = p.id === effectiveSelectedId;
 
             return (
               <button
@@ -182,7 +204,7 @@ export function Step2PlaceListPicker({
 
           const isSafe = row.kind === 'safe_station';
           const item = isSafe ? row.station : row.gasStation;
-          const isSelected = Boolean(selectedStationId && item.id === selectedStationId);
+          const isSelected = item.id === effectiveSelectedId;
           const onPick = () =>
             isSafe ? onSelectSafeStation(row.station) : onSelectGasStation(row.gasStation);
 
@@ -191,11 +213,11 @@ export function Step2PlaceListPicker({
               key={`${isSafe ? 'ss' : 'gs'}-${item.id}`}
               type="button"
               onClick={onPick}
-              className={`flex w-full items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-left transition-colors ${
+              className={`flex w-full items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-left transition-colors cursor-pointer ${
                 isSelected
                   ? isSafe
-                    ? 'border-emerald-500 bg-white shadow-xs ring-1 ring-emerald-500/30'
-                    : 'border-amber-500 bg-white shadow-xs ring-1 ring-amber-500/30'
+                    ? 'border-emerald-500 bg-emerald-50/50 shadow-xs ring-1 ring-emerald-500/30'
+                    : 'border-amber-500 bg-amber-50/50 shadow-xs ring-1 ring-amber-500/30'
                   : isSafe
                     ? 'border-slate-200/70 bg-white hover:border-emerald-300'
                     : 'border-slate-200/70 bg-white hover:border-amber-300'

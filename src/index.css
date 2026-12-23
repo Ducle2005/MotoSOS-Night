@@ -123,3 +123,70 @@
 .animate-motosos-progress {
   animation: motosos-progress 1.75s cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
+
+@keyframes motosos-sonar {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.72;
+  }
+  100% {
+    transform: scale(1.85);
+    opacity: 0;
+  }
+}
+
+@keyframes motosos-radar-sweep {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes motosos-float {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes motosos-aurora {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translate3d(12px, -8px, 0) scale(1.08);
+    opacity: 0.85;
+  }
+}
+
+.animate-motosos-sonar {
+  animation: motosos-sonar 2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.animate-motosos-sonar-delay {
+  animation: motosos-sonar 2s cubic-bezier(0.16, 1, 0.3, 1) 0.9s infinite;
+  will-change: transform, opacity;
+}
+
+.animate-motosos-radar-sweep {
+  animation: motosos-radar-sweep 2.2s linear infinite;
+  will-change: transform;
+}
+
+.animate-motosos-float {
+  animation: motosos-float 3.4s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-motosos-aurora {
+  animation: motosos-aurora 6.5s ease-in-out infinite;
+  will-change: transform, opacity;
+}

@@ -102,7 +102,7 @@ function buildEndpoints(model: string, apiKey: string): string[] {
   const enc = encodeURIComponent(apiKey);
   const vertex = `https://aiplatform.googleapis.com/v1/publishers/google/models/${model}:generateContent?key=${enc}`;
   const aiStudio = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${enc}`;
-  return apiKey.startsWith('AQ.') ? [vertex, aiStudio] : [aiStudio, vertex];
+  return [aiStudio, vertex];
 }
 
 export async function askAiMechanic(

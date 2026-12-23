@@ -13,6 +13,8 @@ import {
   getSecuritySettings,
   saveSecuritySettings,
   verifySecurityPin,
+  mapSupabaseUserToAuthUser,
+  signInWithGoogle,
 } from './authService';
 
 describe('authService unit tests', () => {
@@ -74,5 +76,28 @@ describe('authService unit tests', () => {
     const sec = getSecuritySettings();
     assert.equal(typeof sec.isBiometricEnabled, 'boolean');
     assert.equal(verifySecurityPin('123456'), true);
+  });
+
+  test('mapSupabaseUserToAuthUser maps Google profile metadata cleanly', () => {
+    const mapped = mapSupabaseUserToAuthUser({
+      id: 'sb_google_123',
+      email: 'anh.tai@gmail.com',
+      user_metadata: {
+        full_name: 'Anh Tài Moto',
+        avatar_url: 'https://lh3.googleusercontent.com/a/avatar.jpg',
+      },
+    });
+    assert.equal(mapped.id, 'sb_google_123');
+    assert.equal(mapped.email, 'anh.tai@gmail.com');
+    assert.equal(mapped.fullName, 'Anh Tài Moto');
+    assert.equal(mapped.avatarUrl, 'https://lh3.googleusercontent.com/a/avatar.jpg');
+    assert.equal(mapped.authProvider, 'google');
+    assert.ok(mapped.vouchers?.includes('BANMOI25'));
+  });
+
+  test('signInWithGoogle falls back gracefully to demo mode when window/oauth is unavailable', async () => {
+    const res = await signInWithGoogle();
+    assert.equal(res.mode, 'demo');
+    assert.equal(res.user?.authProvider, 'google');
   });
 });

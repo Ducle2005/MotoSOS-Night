@@ -192,3 +192,83 @@ on conflict (id) do update set
 
 -- Thông báo hoàn tất
 select 'MotoSOS Supabase schema initialized successfully!' as status;
+
+-- ==============================================================================
+-- 10. AUTO-DISPATCH QUEUE (Hàng đợi điều phối & chống tranh đơn FOR UPDATE)
+-- ==============================================================================
+alter table public.rescue_orders
+add column if not exists dispatch_queue jsonb default '[]'::jsonb,
+add column if not exists current_candidate_index integer default 0,
+add column if not exists offer_expires_at timestamptz,
+add column if not exists search_radius_km integer default 5,
+add column if not exists is_priority_member boolean default false;
+
+create or replace function public.advance_dispatch_queue(
+  p_order_id uuid,
+  p_reason text default 'timeout'
+)
+returns jsonb
+language plpgsql
+security definer
+as $$
+declare
+  v_order record;
+  v_queue jsonb;
+  v_next_index integer;
+  v_queue_len integer;
+  v_next_candidate jsonb;
+  v_new_expiry timestamptz;
+begin
+  select * into v_order
+  from public.rescue_orders
+  where id = p_order_id
+  for update;
+
+  if not found or upper(coalesce(v_order.status, '')) <> 'SEARCHING' then
+    return jsonb_build_object('status', coalesce(v_order.status, 'not_found'));
+  end if;
+
+  v_queue := coalesce(v_order.dispatch_queue, '[]'::jsonb);
+  v_queue_len := jsonb_array_length(v_queue);
+  v_next_index := coalesce(v_order.current_candidate_index, 0) + 1;
+
+  if coalesce(v_order.current_candidate_index, 0) < v_queue_len then
+    v_queue := jsonb_set(
+      v_queue,
+      array[coalesce(v_order.current_candidate_index, 0)::text, 'offer_status'],
+      to_jsonb(p_reason)
+    );
+  end if;
+
+  if v_next_index < v_queue_len then
+    v_new_expiry := now() + interval '15 seconds';
+    v_queue := jsonb_set(
+      v_queue,
+      array[v_next_index::text, 'offer_status'],
+      '"offering"'::jsonb
+    );
+    v_next_candidate := v_queue -> v_next_index;
+
+    update public.rescue_orders
+    set dispatch_queue = v_queue,
+        current_candidate_index = v_next_index,
+        offer_expires_at = v_new_expiry
+    where id = p_order_id;
+
+    return jsonb_build_object(
+      'status', 'offering',
+      'candidate_index', v_next_index,
+      'candidate', v_next_candidate,
+      'offer_expires_at', v_new_expiry
+    );
+  else
+    update public.rescue_orders
+    set dispatch_queue = v_queue,
+        current_candidate_index = v_next_index,
+        offer_expires_at = null
+    where id = p_order_id;
+
+    return jsonb_build_object('status', 'exhausted');
+  end if;
+end;
+$$;

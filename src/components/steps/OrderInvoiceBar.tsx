@@ -48,29 +48,20 @@ export function OrderInvoiceBar({
           </span>
         </button>
 
-        {/* Right: Night toggle chip & Collapsible price details toggle */}
+        {/* Right: Night indicator (if active) & Collapsible price details toggle */}
         <div className="flex items-center gap-1.5">
-          {onToggleNight && (
-            <button
-              type="button"
-              onClick={onToggleNight}
-              data-testid="toggle-night-test-btn"
-              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold transition-all ${
-                simulateNight
-                  ? 'bg-amber-100 text-amber-800 border border-amber-300'
-                  : 'bg-slate-200/70 text-slate-600 hover:bg-slate-300'
-              }`}
-            >
+          {simulateNight && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 border border-amber-300 px-2 py-0.5 text-[10px] font-bold text-amber-800">
               <Moon className="h-2.5 w-2.5" />
-              <span>{simulateNight ? 'Đêm +20k' : 'Test đêm'}</span>
-            </button>
+              <span>Đêm +20k</span>
+            </span>
           )}
 
           <button
             type="button"
             onClick={() => setIsDetailsOpen((prev) => !prev)}
             aria-expanded={isDetailsOpen}
-            className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-bold text-slate-600 transition-colors hover:text-slate-900 focus-visible:outline-none"
+            className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-bold text-slate-600 transition-colors hover:text-slate-900 focus-visible:outline-none cursor-pointer"
           >
             <span>Chi tiết</span>
             <ChevronDown
@@ -87,7 +78,25 @@ export function OrderInvoiceBar({
 
       {/* Expandable Price Breakdown */}
       {isDetailsOpen && (
-        <div className="animate-fade-in space-y-1 rounded-xl border border-slate-200 bg-white p-2.5 text-xs shadow-2xs">
+        <div className="animate-fade-in space-y-1.5 rounded-xl border border-slate-200 bg-white p-2.5 text-xs shadow-2xs">
+          {onToggleNight && (
+            <div className="flex items-center justify-between border-b border-slate-100 pb-1.5">
+              <span className="text-[11px] text-slate-500">Chế độ giả lập khung giờ đêm</span>
+              <button
+                type="button"
+                onClick={onToggleNight}
+                data-testid="toggle-night-test-btn"
+                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold transition-all cursor-pointer ${
+                  simulateNight
+                    ? 'bg-amber-100 text-amber-800 border border-amber-300'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                <Moon className="h-2.5 w-2.5" />
+                <span>{simulateNight ? 'Đang bật (22h-5h)' : 'Test giá đêm'}</span>
+              </button>
+            </div>
+          )}
           <div className="flex items-center justify-between text-slate-600">
             <span>Giá dịch vụ gốc</span>
             <span className="font-semibold text-slate-800">

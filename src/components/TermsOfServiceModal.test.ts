@@ -19,11 +19,24 @@ describe('TermsOfServiceModal legal policies and constants', () => {
     editionYear: 2026,
   };
 
+  const PRIVACY_CORE_PILLARS = [
+    { label: 'MS_SEC_V1', subtext: 'Mã hóa cục bộ' },
+    { label: 'GPS tức thời', subtext: 'Chỉ khi gọi SOS' },
+    { label: 'Không bán', subtext: 'Dữ liệu cá nhân' },
+  ];
+
   test('validates the 3 core pillars displayed on quick-read card', () => {
     assert.equal(TERMS_CORE_PILLARS.length, 3);
     assert.equal(TERMS_CORE_PILLARS[0].label, 'OTP 4 số');
     assert.equal(TERMS_CORE_PILLARS[1].label, 'Miễn phí 3p');
     assert.equal(TERMS_CORE_PILLARS[2].label, '50.000.000đ');
+  });
+
+  test('validates the 3 core pillars for Privacy Policy tab', () => {
+    assert.equal(PRIVACY_CORE_PILLARS.length, 3);
+    assert.equal(PRIVACY_CORE_PILLARS[0].label, 'MS_SEC_V1');
+    assert.equal(PRIVACY_CORE_PILLARS[1].label, 'GPS tức thời');
+    assert.equal(PRIVACY_CORE_PILLARS[2].label, 'Không bán');
   });
 
   test('validates pricing, grace period, and insurance constants match MotoSOS terms', () => {

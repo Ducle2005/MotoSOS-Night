@@ -7,41 +7,77 @@ export const EMPTY_FEATURE_COLLECTION = {
   features: [],
 };
 
-function ensureCasedRouteLayer(map: MapLibreMap, sourceId: string, color: string, lineWidth: number): void {
-  if (!map.getSource(sourceId)) map.addSource(sourceId, { type: 'geojson', data: EMPTY_FEATURE_COLLECTION });
-  const shadowId = `${sourceId}-shadow`;
-  if (!map.getLayer(shadowId)) {
-    map.addLayer({
-      id: shadowId, type: 'line', source: sourceId,
-      layout: { 'line-join': 'round', 'line-cap': 'round' },
-      paint: { 'line-color': '#090d16', 'line-width': 10, 'line-opacity': 0.16, 'line-blur': 3.5 },
-    });
-  }
-  const casingId = `${sourceId}-casing`;
-  if (!map.getLayer(casingId)) {
-    map.addLayer({
-      id: casingId, type: 'line', source: sourceId,
-      layout: { 'line-join': 'round', 'line-cap': 'round' },
-      paint: { 'line-color': '#ffffff', 'line-width': 7.5, 'line-opacity': 0.96 },
-    });
-  }
-  const lineId = `${sourceId}-line`;
-  if (!map.getLayer(lineId)) {
-    map.addLayer({
-      id: lineId, type: 'line', source: sourceId,
-      layout: { 'line-join': 'round', 'line-cap': 'round' },
-      paint: { 'line-color': color, 'line-width': lineWidth, 'line-opacity': 1 },
-    });
-  }
-}
-
 export const ROUTE_SOURCE_ID = 'motosos-route-source';
 export const ROUTE_CASING_LAYER_ID = 'motosos-route-casing';
 export const ROUTE_LINE_LAYER_ID = 'motosos-route-line';
 
+export const SAFETY_ROUTE_SOURCE_ID = 'motosos-safety-route-source';
+export const SAFETY_ROUTE_CASING_LAYER_ID = 'motosos-safety-route-casing';
+export const SAFETY_ROUTE_LINE_LAYER_ID = 'motosos-safety-route-line';
+
 export const USER_SAFEHAVEN_SOURCE_ID = 'user-safehaven-source';
 export const USER_SAFEHAVEN_CASING_LAYER_ID = 'user-safehaven-casing';
 export const USER_SAFEHAVEN_LINE_LAYER_ID = 'user-safehaven-line';
+
+/**
+ * Tuyến đường chính (Thợ → Khách) chuẩn Grab: viền xanh đậm mờ + lõi xanh ngọc #13693E.
+ * Idempotent để có thể gọi lại sau mỗi lần MapLibre nạp lại style.
+ */
+export function ensureRouteLayers(map: MapLibreMap): void {
+  if (!map.getSource(ROUTE_SOURCE_ID)) {
+    map.addSource(ROUTE_SOURCE_ID, { type: 'geojson', data: EMPTY_FEATURE_COLLECTION });
+  }
+  if (!map.getLayer(ROUTE_CASING_LAYER_ID)) {
+    map.addLayer({
+      id: ROUTE_CASING_LAYER_ID, type: 'line', source: ROUTE_SOURCE_ID,
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': '#0B4628', 'line-width': 8, 'line-opacity': 0.25 },
+    });
+  }
+  if (!map.getLayer(ROUTE_LINE_LAYER_ID)) {
+    map.addLayer({
+      id: ROUTE_LINE_LAYER_ID, type: 'line', source: ROUTE_SOURCE_ID,
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': '#13693E', 'line-width': 5, 'line-opacity': 1 },
+    });
+  }
+}
+
+/** Tuyến "Đường đi" tới Trạm An Toàn: viền xanh navy + lõi xanh dương #2563EB. */
+export function ensureSafetyRouteLayers(map: MapLibreMap): void {
+  if (!map.getSource(SAFETY_ROUTE_SOURCE_ID)) {
+    map.addSource(SAFETY_ROUTE_SOURCE_ID, { type: 'geojson', data: EMPTY_FEATURE_COLLECTION });
+  }
+  if (!map.getLayer(SAFETY_ROUTE_CASING_LAYER_ID)) {
+    map.addLayer({
+      id: SAFETY_ROUTE_CASING_LAYER_ID, type: 'line', source: SAFETY_ROUTE_SOURCE_ID,
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': '#1E3A8A', 'line-width': 9, 'line-opacity': 0.3 },
+    });
+  }
+  if (!map.getLayer(SAFETY_ROUTE_LINE_LAYER_ID)) {
+    map.addLayer({
+      id: SAFETY_ROUTE_LINE_LAYER_ID, type: 'line', source: SAFETY_ROUTE_SOURCE_ID,
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': '#2563EB', 'line-width': 5, 'line-opacity': 1 },
+    });
+  }
+}
+
+/** Khôi phục layer tuyến đường sau khi MapLibre nạp lại style (đổi chế độ bản đồ). */
+export function restoreRouteLayers(map: MapLibreMap): void {
+  if (!map.isStyleLoaded()) return;
+  try {
+    ensureRouteLayers(map);
+    ensureSafetyRouteLayers(map);
+  } catch {
+    // Style đang chuyển dở — sự kiện 'styledata' kế tiếp sẽ khôi phục lại.
+  }
+}
+
+export function setSafetyRouteGeometry(map: MapLibreMap, geometry: GeoJsonLineString | null): void {
+  setRouteSourceGeometry(map, SAFETY_ROUTE_SOURCE_ID, geometry);
+}
 
 export function ensureRescueRouteLayers(map: MapLibreMap): void {
   if (!map.getSource('gps-accuracy-circle')) {
@@ -84,33 +120,8 @@ export function ensureRescueRouteLayers(map: MapLibreMap): void {
     });
   }
 
-  if (!map.getSource(ROUTE_SOURCE_ID)) {
-    map.addSource(ROUTE_SOURCE_ID, { type: 'geojson', data: EMPTY_FEATURE_COLLECTION });
-  }
-  const shadowId = `${ROUTE_SOURCE_ID}-shadow`;
-  if (!map.getLayer(shadowId)) {
-    map.addLayer({
-      id: shadowId, type: 'line', source: ROUTE_SOURCE_ID,
-      layout: { 'line-join': 'round', 'line-cap': 'round' },
-      paint: { 'line-color': '#090d16', 'line-width': 10, 'line-opacity': 0.16, 'line-blur': 3 },
-    });
-  }
-  if (!map.getLayer(ROUTE_CASING_LAYER_ID)) {
-    map.addLayer({
-      id: ROUTE_CASING_LAYER_ID, type: 'line', source: ROUTE_SOURCE_ID,
-      layout: { 'line-join': 'round', 'line-cap': 'round' },
-      paint: { 'line-color': '#ffffff', 'line-width': 7.5, 'line-opacity': 0.96 },
-    });
-  }
-  if (!map.getLayer(ROUTE_LINE_LAYER_ID)) {
-    map.addLayer({
-      id: ROUTE_LINE_LAYER_ID, type: 'line', source: ROUTE_SOURCE_ID,
-      layout: { 'line-join': 'round', 'line-cap': 'round' },
-      paint: { 'line-color': '#4f46e5', 'line-width': 4.5, 'line-opacity': 1 },
-    });
-  }
-
-  ensureCasedRouteLayer(map, 'mechanic-route', '#f59e0b', 4);
+  ensureRouteLayers(map);
+  ensureSafetyRouteLayers(map);
 }
 
 export function setUserSafehavenRouteGeometry(map: MapLibreMap, geometry: GeoJsonLineString | null): void {

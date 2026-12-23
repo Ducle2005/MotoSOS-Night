@@ -1,7 +1,9 @@
 import { useState, useMemo } from 'react';
+import { motion } from 'motion/react';
 import {
-  ChevronDown, ChevronUp, Fuel, MapPin, Navigation, Shield, ShieldAlert, Store,
+  ChevronDown, ChevronUp, Fuel, MapPin, Navigation, Shield, ShieldAlert, ShieldCheck, Store,
 } from 'lucide-react';
+import { GRAB_SPRING, ShimmerOverlay, SILK_EASE } from '../motion/MotionPrimitives';
 import type { ActiveLocation, GasStation, PoliceStation, SafeStation } from '../../types/rescue';
 import { cleanSafetyAddress, deduplicateShelterItems, type ShelterItem } from '../../utils/placeDeduplication';
 import { SOSModal } from '../modals/SOSModal';
@@ -14,7 +16,7 @@ interface SafetyTabProps {
   stations: SafeStation[];
   gasStations: GasStation[];
   policeStations: PoliceStation[];
-  onRouteToStation: (stationId: string) => void;
+  onRouteToStation: (station: SafeStation) => void;
   onRouteToGasStation: (gas: GasStation) => void;
   onRouteToPoliceStation: (pol: PoliceStation) => void;
   onPickStationForRescue: (station: SafeStation) => void;
@@ -59,72 +61,122 @@ export function SafetyTab({
   const hiddenCount = Math.max(0, shelterItems.length - 5);
 
   return (
-    <div className="relative flex-1 bg-white min-h-full pb-20 overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-      {/* 1. Header Trắng Tinh Gọn */}
-      <header className="bg-white px-4 pt-4 pb-1">
-        <div className="flex items-center justify-between">
-          <h1 className="text-[20px] font-extrabold text-slate-950 tracking-tight">Trung tâm An toàn</h1>
-          <span className="bg-[#E6F4EC] text-[#13693E] text-[11px] font-bold px-2.5 py-1 rounded-full flex items-center gap-1 shadow-2xs">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#13693E] animate-pulse" />
-            <span>Lá chắn 24/7</span>
-          </span>
+    <div className="relative flex-1 bg-[#F5F7F6] min-h-full pb-24 overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+      {/* 1. Hero Header Xanh Ngọc */}
+      <header className="relative shrink-0 overflow-hidden rounded-b-[26px] bg-gradient-to-br from-[#0B5030] via-[#13693E] to-[#1A7A4B] px-4 pb-8 pt-4 text-white shadow-[0_12px_28px_-20px_rgba(9,60,35,0.95)]">
+        <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+          <span className="absolute -right-16 -top-20 h-48 w-48 rounded-full bg-emerald-300/20 blur-2xl animate-motosos-aurora" />
+          <span className="absolute -left-12 -bottom-24 h-40 w-40 rounded-full bg-emerald-200/15 blur-2xl animate-motosos-aurora" />
         </div>
-        <div className="mt-1 flex items-center gap-1.5 text-[11.5px] text-slate-500">
-          <MapPin className="h-3.5 w-3.5 shrink-0 text-[#13693E]" aria-hidden="true" />
-          <span className="truncate">{activeLocation.address}</span>
+        <div className="relative z-10 flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/20">
+                <ShieldCheck className="h-5 w-5 text-white" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-[9.5px] font-bold uppercase tracking-[0.18em] text-emerald-100/80">
+                  MotoSOS Safe
+                </p>
+                <h1 className="truncate text-[19px] font-extrabold tracking-tight text-white">
+                  Trung tâm An toàn
+                </h1>
+              </div>
+            </div>
+            <div className="mt-2 flex items-center gap-1.5 text-[11.5px] text-emerald-50/90">
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-emerald-200" aria-hidden="true" />
+              <span className="truncate">{activeLocation.address}</span>
+            </div>
+          </div>
+          <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-bold text-emerald-50 ring-1 ring-white/15">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 animate-pulse" aria-hidden="true" />
+            24/7
+          </span>
         </div>
       </header>
 
-      {/* Thẻ SOS Khẩn Cấp Tương Phản Cao */}
-      <div className="mx-4 mt-2.5 rounded-2xl bg-rose-50/90 border border-rose-200/80 p-3.5 flex items-center justify-between gap-3 shadow-xs">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <span className="w-9 h-9 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0 border border-rose-200/60">
-            <ShieldAlert className="h-4.5 w-4.5" aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <p className="text-[13px] font-extrabold text-slate-950 leading-tight">Tín hiệu SOS khẩn cấp</p>
-            <p className="text-[11px] text-slate-600 truncate mt-0.5">Gửi GPS trực tiếp qua Zalo</p>
+      {/* 2. Thẻ SOS Nổi */}
+      <motion.div
+        initial={{ opacity: 0, y: 14, scale: 0.97 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: 0.38, ease: SILK_EASE }}
+        className="relative z-10 mx-4 -mt-5 overflow-hidden rounded-3xl bg-gradient-to-br from-[#E11D48] via-[#D91B44] to-[#BE123C] p-3.5 text-white shadow-[0_16px_34px_-18px_rgba(190,18,60,0.85)] ring-1 ring-white/10"
+      >
+        <ShimmerOverlay subtle />
+        <span className="pointer-events-none absolute -right-8 -top-10 h-28 w-28 rounded-full bg-white/15 blur-2xl" aria-hidden="true" />
+        <div className="relative z-10 flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/25">
+              <span className="absolute inset-0 rounded-2xl border border-white/40 animate-ping opacity-40" aria-hidden="true" />
+              <ShieldAlert className="relative z-10 h-5 w-5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[13px] font-extrabold leading-tight">Tín hiệu SOS khẩn cấp</p>
+              <p className="mt-0.5 truncate text-[11px] text-rose-50/85">Gửi GPS trực tiếp qua Zalo</p>
+            </div>
           </div>
+          <motion.button
+            type="button"
+            whileHover={{ scale: 1.04 }}
+            whileTap={{ scale: 0.93 }}
+            transition={GRAB_SPRING}
+            onClick={() => setIsSosOpen(true)}
+            className="shrink-0 rounded-full bg-white px-3.5 py-2 text-[11.5px] font-extrabold text-[#BE123C] shadow-[0_8px_18px_-8px_rgba(0,0,0,0.45)] hover:bg-rose-50 cursor-pointer"
+          >
+            GỬI SOS
+          </motion.button>
         </div>
-        <button
-          type="button" onClick={() => setIsSosOpen(true)}
-          className="bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs px-3.5 py-2 rounded-xl shrink-0 shadow-xs active:scale-95 transition-transform"
-        >
-          Gửi SOS
-        </button>
-      </div>
+      </motion.div>
 
-      {/* 2. Dải 4 Đường Dây Nóng 1 Hàng Siêu Gọn */}
+      {/* 3. Dải 4 Đường Dây Nóng */}
       <EmergencyHotlineGrid />
 
-      {/* 3. Thanh Người Thân Tin Cậy 1 Dòng Sạch Sẽ */}
+      {/* 4. Người Thân Tin Cậy */}
       <TrustedContactCard onOpenSosModal={(phone) => { setSosPhone(phone); setIsSosOpen(true); }} />
 
-      {/* 4. Danh Sách Điểm Trú Ẩn Dạng Phẳng Chuẩn Grab */}
-      <section className="mt-4">
-        <div className="px-4 mb-2 flex items-center justify-between">
-          <h2 className="text-[14px] font-extrabold text-slate-950">Điểm trú ẩn an toàn gần bạn</h2>
-          <span className="text-[11.5px] font-medium text-slate-400">{shelterItems.length} địa điểm</span>
+      {/* 5. Danh Sách Điểm Trú Ẩn */}
+      <section className="mt-5">
+        <div className="mb-2.5 flex items-center justify-between px-4">
+          <div className="flex items-center gap-2">
+            <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
+            <h2 className="text-[14px] font-extrabold tracking-tight text-slate-950">
+              Điểm trú ẩn an toàn
+            </h2>
+          </div>
+          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-bold text-slate-500">
+            {shelterItems.length} địa điểm
+          </span>
         </div>
 
-        {/* Thanh tab lọc gạch chân kiểu Grab */}
-        <div className="px-4 border-b border-slate-100 flex items-center gap-5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
+        {/* Chip lọc */}
+        <div
+          role="tablist"
+          aria-label="Lọc điểm trú ẩn an toàn"
+          className="flex items-center gap-2 overflow-x-auto px-4 pb-1 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
+        >
           {TABS.map((t) => {
             const active = filter === t.id;
             return (
               <button
-                key={t.id} type="button" onClick={() => setFilter(t.id)}
-                className={`py-2 text-xs transition-colors relative whitespace-nowrap ${active ? 'text-[#13693E] font-bold' : 'text-slate-500 font-medium hover:text-slate-800'}`}
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setFilter(t.id)}
+                className={`inline-flex h-8 shrink-0 items-center rounded-full px-3 text-[11.5px] font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 ${
+                  active
+                    ? 'bg-[#13693E] text-white shadow-[0_6px_14px_-8px_rgba(16,105,62,0.85)]'
+                    : 'border border-slate-200/80 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900'
+                }`}
               >
                 {t.label}
-                {active && <span className="absolute bottom-0 inset-x-0 h-[2.5px] bg-[#13693E] rounded-full" />}
               </button>
             );
           })}
         </div>
 
-        {/* Danh sách phẳng ngăn cách bằng đường kẻ mảnh */}
-        <div className="divide-y divide-slate-100 bg-white">
+        {/* Danh sách */}
+        <div className="mt-2 divide-y divide-slate-100 border-y border-slate-100 bg-white">
           {visibleItems.map((item, idx) => {
             const rawName = item.kind === 'police_station' ? item.police.name : item.kind === 'safe_station' ? item.station.name : item.gas.name;
             const rawAddress = item.kind === 'police_station' ? item.police.address : item.kind === 'safe_station' ? item.station.address : item.gas.address;
@@ -135,7 +187,7 @@ export function SafetyTab({
             const handleRoute = () => {
               if (item.kind === 'police_station') onRouteToPoliceStation(item.police);
               else if (item.kind === 'gas_station') onRouteToGasStation(item.gas);
-              else onRouteToStation(item.station.id);
+              else onRouteToStation(item.station);
             };
 
             const handlePickRescue = () => {
@@ -151,40 +203,50 @@ export function SafetyTab({
             return (
               <div
                 key={item.kind === 'police_station' ? `pol-${item.police.id}` : item.kind === 'safe_station' ? `saf-${item.station.id}` : `gas-${item.gas.id}`}
-                className="px-4 py-3 flex items-center justify-between gap-2.5 hover:bg-slate-50/80 transition-colors"
+                className="flex items-center justify-between gap-2.5 px-4 py-3 transition-colors hover:bg-slate-50/70"
               >
-                <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                  <div className={`w-9 h-9 rounded-full shrink-0 flex items-center justify-center ${
-                    item.kind === 'safe_station' ? 'bg-[#E6F4EC] text-[#13693E]' : item.kind === 'police_station' ? 'bg-indigo-50 text-indigo-600' : 'bg-amber-50 text-amber-600'
+                <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                  <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${
+                    item.kind === 'safe_station'
+                      ? 'bg-[#E6F4EC] text-[#13693E]'
+                      : item.kind === 'police_station'
+                        ? 'bg-indigo-50 text-indigo-600'
+                        : 'bg-amber-50 text-amber-600'
                   }`}>
-                    {item.kind === 'safe_station' && <Store className="w-4 h-4" />}
-                    {item.kind === 'police_station' && <Shield className="w-4.5 h-4.5" />}
-                    {item.kind === 'gas_station' && <Fuel className="w-4 h-4" />}
+                    {item.kind === 'safe_station' && <Store className="h-4.5 w-4.5" aria-hidden="true" />}
+                    {item.kind === 'police_station' && <Shield className="h-4.5 w-4.5" aria-hidden="true" />}
+                    {item.kind === 'gas_station' && <Fuel className="h-4.5 w-4.5" aria-hidden="true" />}
                   </div>
 
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <p className="text-[13px] font-bold text-slate-950 truncate">{rawName}</p>
-                      {idx === 0 && <span className="text-[9.5px] font-bold bg-[#E6F4EC] text-[#13693E] px-1.5 py-0.2 rounded-full shrink-0">Gần nhất</span>}
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <p className="truncate text-[13px] font-bold text-slate-950">{rawName}</p>
+                      {idx === 0 && (
+                        <span className="shrink-0 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[9px] font-bold text-emerald-700 ring-1 ring-emerald-600/10">
+                          Gần nhất
+                        </span>
+                      )}
                     </div>
-                    <p className="text-[11px] text-slate-500 truncate mt-0.5">
-                      <strong className="font-bold text-[#13693E]">{meters}m</strong> • {minutes}p đi bộ • {displayAddress}
+                    <p className="mt-0.5 truncate text-[11px] text-slate-500">
+                      <strong className="font-bold text-[#13693E]">{meters}m</strong>
+                      <span className="text-slate-400"> • {minutes}p đi bộ • </span>
+                      {displayAddress}
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 shrink-0">
+                <div className="flex shrink-0 items-center gap-1.5">
                   <button
                     type="button" onClick={handleRoute} title="Chỉ đường" aria-label="Chỉ đường"
-                    className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center active:scale-95 transition-transform"
+                    className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 transition-all hover:border-emerald-300 hover:text-emerald-600 active:scale-95"
                   >
-                    <Navigation className="w-3.5 h-3.5 text-slate-700" />
+                    <Navigation className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
                   <button
                     type="button" onClick={handlePickRescue}
-                    className="px-2.5 py-1.5 rounded-full bg-[#13693E] hover:bg-[#0F5C36] text-white text-[11px] font-bold active:scale-95 transition-transform shadow-2xs"
+                    className="rounded-full bg-[#13693E] px-2.5 py-1.5 text-[10.5px] font-bold text-white shadow-[0_6px_12px_-8px_rgba(16,105,62,0.9)] transition-all hover:bg-[#0F5C36] active:scale-95 whitespace-nowrap"
                   >
-                    Đón (-20k)
+                    Đón −20k
                   </button>
                 </div>
               </div>
@@ -192,19 +254,21 @@ export function SafetyTab({
           })}
         </div>
 
-        {/* Nút Xem Thêm / Thu Gọn */}
+        {/* Xem thêm */}
         {shelterItems.length > 5 && (
-          <button
-            type="button" onClick={() => setIsExpanded((prev) => !prev)}
-            className="w-full py-2.5 text-center text-xs font-bold text-[#13693E] hover:bg-emerald-50/50 flex items-center justify-center gap-1 transition-colors border-t border-slate-100"
-          >
-            <span>{isExpanded ? 'Thu gọn danh sách' : `Xem thêm ${hiddenCount} điểm an toàn khác`}</span>
-            {isExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-          </button>
+          <div className="flex justify-center px-4 py-3">
+            <button
+              type="button" onClick={() => setIsExpanded((prev) => !prev)}
+              className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-[11px] font-bold text-[#13693E] shadow-[0_4px_10px_-8px_rgba(15,23,42,0.4)] transition-colors hover:bg-emerald-50 active:scale-95"
+            >
+              <span>{isExpanded ? 'Thu gọn danh sách' : `Xem thêm ${hiddenCount} điểm an toàn`}</span>
+              {isExpanded ? <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" /> : <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />}
+            </button>
+          </div>
         )}
       </section>
 
-      {/* 5. Cẩm Nang An Toàn */}
+      {/* 6. Cẩm Nang An Toàn */}
       <SafetyGuidelinesAccordion />
 
       {/* Modal SOS */}

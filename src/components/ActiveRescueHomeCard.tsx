@@ -1,7 +1,9 @@
 import { useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Bike, ChevronDown, MapPin, MessageCircle, Phone, ShieldCheck, Wrench } from 'lucide-react';
 import type { ActiveRescueInfo } from '../types/rescue';
 import { formatVnd } from '../utils/pricingAndSimLogic';
+import { GRAB_SPRING, SILK_EASE } from './motion/MotionPrimitives';
 
 interface ActiveRescueHomeCardProps {
   rescue: ActiveRescueInfo;
@@ -134,16 +136,26 @@ export function ActiveRescueHomeCard({
       </div>
 
       {/* 4. Phần Mở Rộng Chi Tiết */}
+      <AnimatePresence initial={false}>
       {isExpanded && (
-        <div className="mt-3 pt-3 border-t border-slate-100 space-y-2.5">
+        <motion.div
+          initial={{ opacity: 0, height: 0 }}
+          animate={{ opacity: 1, height: 'auto' }}
+          exit={{ opacity: 0, height: 0 }}
+          transition={{ duration: 0.24, ease: SILK_EASE }}
+          className="overflow-hidden mt-3 pt-3 border-t border-slate-100 space-y-2.5"
+        >
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-bold text-slate-500">
               {isArrived ? 'Mã OTP đối soát (đọc cho thợ):' : 'Mã OTP an toàn:'}
             </span>
             <div className="flex items-center gap-1">
               {otpDigits.map((digit, idx) => (
-                <span
+                <motion.span
                   key={idx}
+                  initial={{ opacity: 0, scale: 0.75, y: 4 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  transition={{ ...GRAB_SPRING, delay: idx * 0.045 }}
                   className={`flex h-7 w-7 items-center justify-center rounded-lg border font-mono text-xs font-extrabold shadow-xs ${
                     isArrived
                       ? 'border-[#13693E]/40 bg-emerald-50 text-[#13693E] ring-1 ring-[#13693E]/20'
@@ -151,7 +163,7 @@ export function ActiveRescueHomeCard({
                   }`}
                 >
                   {digit}
-                </span>
+                </motion.span>
               ))}
             </div>
           </div>
@@ -183,8 +195,9 @@ export function ActiveRescueHomeCard({
           >
             <span>Xem trên bản đồ ›</span>
           </button>
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
     </article>
   );
 }

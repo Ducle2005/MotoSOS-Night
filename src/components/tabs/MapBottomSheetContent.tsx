@@ -1,4 +1,5 @@
 import { ISSUE_OPTIONS, MOCK_MECHANIC, VOUCHER_OPTIONS } from '../../data/mockRescueData';
+import type { DispatchCandidate } from '../../services/autoDispatchService';
 import type { GasStation, GeoCoord, InspectedPlace, IssueType, MapLayerFilter, OrderPricing, PickupMode, PoliceStation, RepairShop, RescueStep, SafeStation, TrackingStatus, UserLocation } from '../../types/rescue';
 import { ConvenienceStoreSheet } from '../steps/ConvenienceStoreSheet';
 import { GasStationListSheet } from '../steps/GasStationListSheet';
@@ -29,7 +30,15 @@ interface MapBottomSheetContentProps {
   customNote: string;
   issueSummary: string;
   pricing: OrderPricing;
-  liveEtaMinutes: number;
+  etaMinutes: number;
+  mechanic?: import('../../types/rescue').MechanicInfo;
+  dispatchQueue?: {
+    candidates: DispatchCandidate[];
+    activeCandidate: DispatchCandidate | null;
+    remainingSeconds: number;
+    queueStatus: 'idle' | 'offering' | 'matched' | 'exhausted';
+    onRetryQueue?: () => void;
+  };
   enteredFromQuickStations: boolean;
   gasStations: GasStation[];
   selectedGasStationId: string | null;
@@ -214,9 +223,10 @@ export function MapBottomSheetContent(props: MapBottomSheetContentProps) {
           issueSummary={props.issueSummary}
           pickupTitle={props.pickupTitle}
           pickupAddress={props.pickupAddress}
-          mechanic={MOCK_MECHANIC}
-          liveEtaMinutes={props.liveEtaMinutes}
+          mechanic={props.mechanic ?? MOCK_MECHANIC}
+          etaMinutes={props.etaMinutes}
           hasArrived={trackingStatus === 'arrived'}
+          dispatchQueue={props.dispatchQueue}
           pricing={props.pricing}
           rescueOtp={props.rescueOtp}
           elapsedSeconds={props.elapsedSeconds}

@@ -1,0 +1,11 @@
+{
+  "name": "MotoSOS — Cứu hộ xe máy & Trạm An Toàn 24/7",
+  "short_name": "MotoSOS",
+  "description": "Gọi thợ sửa xe máy khẩn cấp và tìm Trạm An Toàn mở cửa 24/7 gần nhất.",
+  "lang": "vi",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#13693E",
+  "theme_color": "#13693E"
+}

@@ -1,26 +1,36 @@
 import { CheckCircle2, Loader2 } from 'lucide-react';
 import { useState } from 'react';
+import { motion } from 'motion/react';
+import type { DispatchCandidate } from '../../services/autoDispatchService';
 import type { ActiveRescueInfo, GeoCoord, MechanicInfo, OrderPricing, TrackingStatus } from '../../types/rescue';
 import { formatVnd } from '../../utils/pricingAndSimLogic';
 import { CancelRescueModal } from '../CancelRescueModal';
+import { GRAB_SPRING, RadarSonarBeacon } from '../motion/MotionPrimitives';
 import { RescueSupportModal } from '../RescueSupportModal';
 import { AcceptedMechanicCard } from './AcceptedMechanicCard';
 
 interface TrackingStepProps {
   status: TrackingStatus; issueSummary: string; pickupTitle: string; pickupAddress: string;
-  mechanic: MechanicInfo; liveEtaMinutes: number; hasArrived: boolean; pricing: OrderPricing;
+  mechanic: MechanicInfo; etaMinutes: number; hasArrived: boolean; pricing: OrderPricing;
   rescueOtp: string; elapsedSeconds: number; onOpenChat: () => void; onDemoAdvance: () => void;
   onConfirmOtp: () => void; onCancelOrder: () => void; onCompleteReset: () => void;
   onConfirmCancelDetailed?: (reason: string, feeAmount: number) => void;
   activeRescue?: ActiveRescueInfo | null; userCoord?: GeoCoord; mechanicCoord?: GeoCoord;
   pickupCoord?: GeoCoord; gpsGapMeters?: number; onShareZalo?: () => void;
+  dispatchQueue?: {
+    candidates: DispatchCandidate[];
+    activeCandidate: DispatchCandidate | null;
+    remainingSeconds: number;
+    queueStatus: 'idle' | 'offering' | 'matched' | 'exhausted';
+    onRetryQueue?: () => void;
+  };
 }
 
 export function TrackingStep({
-  status, issueSummary, pickupTitle, pickupAddress, mechanic, liveEtaMinutes,
+  status, issueSummary, pickupTitle, pickupAddress, mechanic, etaMinutes,
   hasArrived, pricing, rescueOtp, elapsedSeconds, onOpenChat, onDemoAdvance,
   onConfirmOtp, onCancelOrder, onConfirmCancelDetailed, onCompleteReset,
-  activeRescue, userCoord, mechanicCoord, pickupCoord, gpsGapMeters, onShareZalo,
+  activeRescue, userCoord, mechanicCoord, pickupCoord, gpsGapMeters, onShareZalo, dispatchQueue,
 }: TrackingStepProps) {
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
   const [isSupportModalOpen, setIsSupportModalOpen] = useState(false);
@@ -39,9 +49,11 @@ export function TrackingStep({
           <div className="mx-auto h-1 w-8 rounded-full bg-slate-300 mb-2.5" />
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
-                <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-              </div>
+              <RadarSonarBeacon sizeClass="h-11 w-11" tone="emerald">
+                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-50 text-[#13693E] ring-1 ring-emerald-600/20">
+                  <Loader2 className="h-4.5 w-4.5 animate-spin" aria-hidden="true" />
+                </div>
+              </RadarSonarBeacon>
               <div className="min-w-0">
                 <h1 className="text-base font-extrabold tracking-tight text-slate-900">
                   Đang tìm thợ gần bạn...
@@ -61,17 +73,77 @@ export function TrackingStep({
             </button>
           </div>
 
-          <div
-            className="mt-3 rounded-2xl border border-slate-100 bg-slate-50 p-3.5"
-            aria-hidden="true"
-          >
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-full bg-slate-200 animate-pulse" />
-              <div className="flex-1 space-y-2">
-                <div className="h-3 w-2/3 rounded bg-slate-200 animate-pulse" />
-                <div className="h-2.5 w-1/2 rounded bg-slate-200/70 animate-pulse" />
-              </div>
+          <div className="mt-3 rounded-2xl border border-emerald-600/15 bg-[#F4F8F6] p-3 space-y-2">
+            <div className="flex items-center justify-between gap-2 text-[11px]">
+              <span className="font-extrabold text-[#13693E]">
+                {dispatchQueue?.queueStatus === 'exhausted'
+                  ? 'Các thợ gần đây đang bận'
+                  : 'Hàng đợi gán thợ tự động (Auto-Dispatch)'}
+              </span>
+              {dispatchQueue?.queueStatus === 'exhausted' ? (
+                <button
+                  type="button"
+                  onClick={dispatchQueue.onRetryQueue}
+                  className="rounded-full bg-[#13693E] px-2.5 py-0.5 text-[10px] font-bold text-white cursor-pointer"
+                >
+                  Tìm lại
+                </button>
+              ) : (
+                <span className="font-mono font-extrabold tabular-nums text-emerald-700 bg-white px-2 py-0.5 rounded-full border border-emerald-200">
+                  {dispatchQueue?.remainingSeconds ?? 15}s
+                </span>
+              )}
             </div>
+
+            {dispatchQueue && dispatchQueue.candidates.length > 0 ? (
+              <div className="space-y-1.5">
+                {dispatchQueue.candidates.slice(0, 3).map((c) => {
+                  const isOffering = c.offerStatus === 'offering';
+                  const isRejected = c.offerStatus === 'declined' || c.offerStatus === 'timeout';
+                  return (
+                    <motion.div
+                      key={c.mechanicId}
+                      layout
+                      initial={{ opacity: 0, x: -8 }}
+                      animate={{ opacity: isRejected ? 0.58 : 1, x: 0, scale: isOffering ? 1.01 : 1 }}
+                      transition={GRAB_SPRING}
+                      className={`flex items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 text-[11px] transition-colors ${
+                        isOffering
+                          ? 'border-[#13693E] bg-white shadow-2xs ring-1 ring-[#13693E]/20'
+                          : isRejected
+                            ? 'border-slate-200/70 bg-slate-100/70'
+                            : 'border-slate-200/70 bg-white/70'
+                      }`}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-bold text-slate-900">
+                          {c.name} <span className="font-normal text-slate-500">· {c.distanceKm}km · ⭐{c.rating}</span>
+                        </p>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          isOffering
+                            ? 'bg-emerald-100 text-[#13693E] animate-pulse'
+                            : isRejected
+                              ? 'bg-slate-200 text-slate-500'
+                              : 'bg-slate-100 text-slate-500'
+                        }`}
+                      >
+                        {isOffering ? 'Đang mời...' : c.offerStatus === 'declined' ? 'Bận' : c.offerStatus === 'timeout' ? 'Hết giờ' : 'Chờ'}
+                      </span>
+                    </motion.div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="flex items-center gap-3" aria-hidden="true">
+                <div className="h-9 w-9 rounded-full bg-slate-200 animate-pulse" />
+                <div className="flex-1 space-y-1.5">
+                  <div className="h-3 w-2/3 rounded bg-slate-200 animate-pulse" />
+                  <div className="h-2.5 w-1/2 rounded bg-slate-200/70 animate-pulse" />
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="mt-2.5 space-y-2 rounded-2xl border border-slate-100 bg-white p-3 text-xs">
@@ -120,7 +192,7 @@ export function TrackingStep({
           pickupTitle={pickupTitle}
           pickupAddress={pickupAddress}
           mechanic={mechanic}
-          liveEtaMinutes={liveEtaMinutes}
+          etaMinutes={etaMinutes}
           hasArrived={status === 'arrived' || hasArrived}
           pricing={pricing}
           otp={rescueOtp}
@@ -147,7 +219,7 @@ export function TrackingStep({
           onClose={() => setIsSupportModalOpen(false)}
           activeRescue={activeRescue ?? {
             status: status === 'arrived' ? 'arrived' : 'en_route',
-            etaMinutes: liveEtaMinutes, mechanic, otpCode: rescueOtp,
+            etaMinutes, mechanic, otpCode: rescueOtp,
             serviceName: issueSummary, finalPrice: pricing.finalPrice,
             pickupAddress, elapsedSeconds,
           }}

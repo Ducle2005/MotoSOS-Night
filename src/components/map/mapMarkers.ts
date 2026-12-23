@@ -185,8 +185,9 @@ export function createMechanicMarkerElement(
   wrapper.setAttribute('data-testid', 'mechanic-map-marker');
 
   const iconBox = document.createElement('div');
+  iconBox.setAttribute('data-role', 'mechanic-icon-box');
   iconBox.className =
-    'flex h-10 w-10 items-center justify-center rounded-full border-2 border-white bg-amber-500 text-white shadow-lg shadow-amber-500/35';
+    'flex h-10 w-10 items-center justify-center rounded-full border-2 border-white bg-amber-500 text-white shadow-lg shadow-amber-500/35 transition-transform duration-200';
   iconBox.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/></svg>`;
 
   const label = document.createElement('span');
@@ -205,13 +206,22 @@ export function updateMechanicMarkerElement(
   mechanicName: string,
   etaMinutes: number,
   isArrivedOrCompleted: boolean,
+  bearing?: number,
 ): void {
   const label = wrapper.querySelector('[data-role="mechanic-eta-label"]');
-  if (!label) return;
-  const shortName = mechanicName.split(' ').pop() || mechanicName;
-  if (isArrivedOrCompleted || etaMinutes <= 0) {
-    label.textContent = `Thợ ${shortName} · Đã tới nơi`;
-    return;
+  if (label) {
+    const shortName = mechanicName.split(' ').pop() || mechanicName;
+    if (isArrivedOrCompleted || etaMinutes <= 0) {
+      label.textContent = `Thợ ${shortName} · Đã tới`;
+    } else {
+      label.textContent = `Thợ ${shortName} · ${etaMinutes}p`;
+    }
   }
-  label.textContent = `Thợ ${shortName} · ${etaMinutes}p`;
+
+  if (typeof bearing === 'number') {
+    const iconBox = wrapper.querySelector('[data-role="mechanic-icon-box"]') as HTMLElement | null;
+    if (iconBox) {
+      iconBox.style.transform = isArrivedOrCompleted ? 'none' : `rotate(${Math.round(bearing)}deg)`;
+    }
+  }
 }

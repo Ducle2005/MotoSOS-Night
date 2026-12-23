@@ -45,26 +45,43 @@ export function BottomNavBar({
             }`}
           >
             {active && (
-              <motion.span
-                layoutId="navIndicator"
-                transition={{ type: 'spring', stiffness: 460, damping: 34 }}
-                className="absolute top-0 h-[3px] w-7 rounded-full bg-[#13693E]"
-              />
+              <>
+                <motion.span
+                  layoutId="navIndicator"
+                  transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                  className="absolute top-0 h-[3px] w-7 rounded-full bg-[#13693E]"
+                />
+                <motion.span
+                  layoutId="navPillAura"
+                  transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                  className="absolute inset-x-1.5 inset-y-1 rounded-xl bg-emerald-50/80 -z-10"
+                />
+              </>
             )}
 
-            <span className="relative">
+            <motion.span
+              animate={{ scale: active ? 1.12 : 1, y: active ? -1 : 0 }}
+              transition={{ type: 'spring', stiffness: 500, damping: 28 }}
+              className="relative"
+            >
               <Icon
                 className="h-5 w-5"
                 strokeWidth={active ? 2.4 : 1.9}
                 aria-hidden="true"
               />
               {item.id === 'activity' && hasActiveOrder && (
-                <span
-                  aria-label="Đang có đơn cứu hộ"
-                  className="absolute -top-0.5 -right-1 h-2 w-2 rounded-full bg-[#13693E] ring-2 ring-white"
-                />
+                <>
+                  <span
+                    aria-hidden="true"
+                    className="absolute -top-0.5 -right-1 h-2 w-2 rounded-full bg-emerald-400 animate-ping"
+                  />
+                  <span
+                    aria-label="Đang có đơn cứu hộ"
+                    className="absolute -top-0.5 -right-1 h-2 w-2 rounded-full bg-[#13693E] ring-2 ring-white"
+                  />
+                </>
               )}
-            </span>
+            </motion.span>
             <span
               className={`text-[10.5px] tracking-tight whitespace-nowrap ${
                 active ? 'font-extrabold text-[#13693E]' : 'font-medium text-slate-500'

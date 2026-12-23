@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CheckCircle2, Navigation, Radio, Send, ShieldCheck, UserCheck, X } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
+import { fetchMotorbikeRoute } from '../services/routingService';
+import { interpolateAlongLineString } from '../utils/routeAnimationMath';
+import { GpsIntegrityGuard } from '../utils/securityIntegrity';
 
 const MOCK_PARTNERS = [
   { id: 'mech-01', name: 'Nguyễn Minh Tuấn', licensePlate: '59-P2 842.19', phone: '0908412739' },
@@ -13,19 +16,79 @@ export function MechanicDriverModal({ isOpen, onClose }: { isOpen: boolean; onCl
   const [isOnline, setIsOnline] = useState(true);
   const [activeOrder, setActiveOrder] = useState<Record<string, unknown> | null>(null);
   const [pendingOrders, setPendingOrders] = useState<Array<Record<string, unknown>>>([]);
-  const [simEta, setSimEta] = useState(5);
+  const [targetedOfferOrderId, setTargetedOfferOrderId] = useState<string | null>(null);
   const [gpsMode, setGpsMode] = useState<'sim' | 'device'>('sim');
+  const [gpsError, setGpsError] = useState<string | null>(null);
+  const driverGpsGuardRef = useRef(new GpsIntegrityGuard());
+  const deviceSpoofBlockedRef = useRef(false);
   const [chatInput, setChatInput] = useState('');
   const channelRef = useRef<ReturnType<NonNullable<typeof supabase>['channel']> | null>(null);
+  const deviceCoordRef = useRef<{ lat: number; lng: number } | null>(null);
+  const simCoordRef = useRef<{ lat: number; lng: number } | null>(null);
+  const simRouteCoordsRef = useRef<[number, number][] | null>(null);
+  const acceptedAtMsRef = useRef<number | null>(null);
+  const totalTripSecondsRef = useRef<number>(300);
+  const simEtaRef = useRef(5);
+  const orderIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!isOpen || !isOnline || !supabase) return;
     const client = supabase;
-    const ping = () => { client.from('mechanics').update({ status: 'ONLINE', last_ping_at: new Date().toISOString() }).eq('id', partnerId).then(); };
+    const ping = () => {
+      const coord = gpsMode === 'device' ? (deviceCoordRef.current ?? simCoordRef.current) : simCoordRef.current;
+      const payload: Record<string, unknown> = { status: 'ONLINE', last_ping_at: new Date().toISOString() };
+      if (coord) {
+        payload.current_lat = coord.lat;
+        payload.current_lng = coord.lng;
+      }
+      client.from('mechanics').update(payload).eq('id', partnerId).then();
+    };
     ping();
     const interval = window.setInterval(ping, 20_000);
     return () => window.clearInterval(interval);
-  }, [isOpen, isOnline, partnerId]);
+  }, [isOpen, isOnline, partnerId, gpsMode]);
+
+  // GPS thật của thiết bị thợ: watchPosition liên tục + kiểm tra Fake GPS, clearWatch khi đổi mode/đóng modal.
+  useEffect(() => {
+    if (!isOpen || gpsMode !== 'device') {
+      setGpsError(null);
+      deviceSpoofBlockedRef.current = false;
+      driverGpsGuardRef.current.reset();
+      return;
+    }
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setGpsError('Thiết bị không hỗ trợ định vị GPS.');
+      return;
+    }
+    let cancelled = false;
+    const watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        if (cancelled) return;
+        const check = driverGpsGuardRef.current.verifyPositionSample(pos);
+        if (!check.valid) {
+          deviceSpoofBlockedRef.current = true;
+          setGpsError(`Tạm dừng phát GPS: ${check.reason || 'Phát hiện tín hiệu Fake GPS bất thường!'}`);
+          return;
+        }
+        deviceSpoofBlockedRef.current = false;
+        deviceCoordRef.current = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        setGpsError(null);
+      },
+      (err) => {
+        if (cancelled) return;
+        setGpsError(
+          err.code === 1
+            ? 'Bạn đã từ chối quyền vị trí. Hãy bật lại trong cài đặt trình duyệt.'
+            : 'Không lấy được GPS thiết bị. Vui lòng kiểm tra định vị và thử lại.',
+        );
+      },
+      { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 },
+    );
+    return () => {
+      cancelled = true;
+      navigator.geolocation.clearWatch(watchId);
+    };
+  }, [isOpen, gpsMode]);
 
   useEffect(() => {
     if (!isOpen || !isOnline || !supabase || activeOrder) return;
@@ -37,33 +100,186 @@ export function MechanicDriverModal({ isOpen, onClose }: { isOpen: boolean; onCl
     fetchOrders();
     const channel = client.channel('driver_pool')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'rescue_orders' }, () => fetchOrders()).subscribe();
-    return () => { client.removeChannel(channel); };
-  }, [isOpen, isOnline, activeOrder]);
+    const dispatchChannel = client.channel('motosos-dispatch-pool')
+      .on('broadcast', { event: 'auto_dispatch_offer' }, (msg) => {
+        const payload = msg.payload as { orderId?: string; mechanicId?: string } | undefined;
+        if (payload?.mechanicId === partnerId && payload.orderId) {
+          setTargetedOfferOrderId(String(payload.orderId));
+          void fetchOrders();
+        }
+      })
+      .subscribe();
+    return () => {
+      client.removeChannel(channel);
+      client.removeChannel(dispatchChannel);
+    };
+  }, [isOpen, isOnline, activeOrder, partnerId]);
 
   useEffect(() => {
     if (!activeOrder || !supabase) return;
     const client = supabase;
-    const channel = client.channel(`order:${activeOrder.id}`).subscribe();
-    channelRef.current = channel;
+    const orderId = String(activeOrder.id);
     const targetLat = Number(activeOrder.pickup_lat) || 10.7769;
     const targetLng = Number(activeOrder.pickup_lng) || 106.7009;
-    let curLat = targetLat + 0.008; let curLng = targetLng + 0.008;
 
-    const interval = window.setInterval(() => {
-      if (gpsMode === 'sim') {
-        curLat += (targetLat - curLat) * 0.12; curLng += (targetLng - curLng) * 0.12;
-        setSimEta((prev) => Math.max(1, prev - 0.2));
-        channel.send({ type: 'broadcast', event: 'gps_telemetry', payload: { lat: curLat, lng: curLng, etaMinutes: Math.round(simEta) } });
+    if (orderIdRef.current !== orderId) {
+      orderIdRef.current = orderId;
+      simCoordRef.current = null;
+      simEtaRef.current = 5;
+      acceptedAtMsRef.current = Date.now();
+      totalTripSecondsRef.current = 300;
+      simRouteCoordsRef.current = null;
+    }
+    if (!simCoordRef.current) {
+      simCoordRef.current = { lat: targetLat + 0.008, lng: targetLng + 0.008 };
+    }
+
+    // Khi thợ nhận đơn (gpsMode === 'sim'): gọi fetchMotorbikeRoute để lấy tuyến đường & thời lượng thực tế
+    if (!simRouteCoordsRef.current) {
+      const startCoord = { lat: simCoordRef.current.lat, lng: simCoordRef.current.lng };
+      const destCoord = { lat: targetLat, lng: targetLng };
+      void fetchMotorbikeRoute(startCoord, destCoord)
+        .then((route) => {
+          simRouteCoordsRef.current =
+            route.geometry.coordinates.length >= 2
+              ? route.geometry.coordinates
+              : [[startCoord.lng, startCoord.lat], [destCoord.lng, destCoord.lat]];
+          totalTripSecondsRef.current = route.lockedTripSeconds;
+          simEtaRef.current = route.initialEtaMinutes;
+        })
+        .catch(() => {
+          simRouteCoordsRef.current = [
+            [startCoord.lng, startCoord.lat],
+            [destCoord.lng, destCoord.lat],
+          ];
+        });
+    }
+
+    const estimateEtaMinutes = (coord: { lat: number; lng: number }) => {
+      const dLat = (coord.lat - targetLat) * 111320;
+      const dLng = (coord.lng - targetLng) * 111320 * Math.cos((targetLat * Math.PI) / 180);
+      const meters = Math.sqrt(dLat * dLat + dLng * dLng);
+      return Math.max(1, Math.round((meters / 1000 / 20) * 60));
+    };
+
+    const channel = client.channel(`order:${orderId}`).subscribe();
+    channelRef.current = channel;
+    let requestedDeviceFix = false;
+
+    const sendTelemetry = () => {
+      let coord: { lat: number; lng: number } | null = null;
+      let etaMinutes = Math.round(simEtaRef.current);
+      let etaSeconds = etaMinutes * 60;
+
+      const isArrivedOrDone = activeOrder.status === 'ARRIVED' || activeOrder.status === 'COMPLETED';
+
+      if (isArrivedOrDone) {
+        coord = { lat: targetLat, lng: targetLng };
+        etaMinutes = 0;
+        etaSeconds = 0;
+      } else if (gpsMode === 'device') {
+        if (deviceSpoofBlockedRef.current) return;
+        coord = deviceCoordRef.current;
+        if (!coord && !requestedDeviceFix && typeof navigator !== 'undefined' && navigator.geolocation) {
+          requestedDeviceFix = true;
+          navigator.geolocation.getCurrentPosition(
+            (pos) => {
+              const check = driverGpsGuardRef.current.verifyPositionSample(pos);
+              if (!check.valid) {
+                deviceSpoofBlockedRef.current = true;
+                setGpsError(`Tạm dừng phát GPS: ${check.reason || 'Phát hiện Fake GPS!'}`);
+                return;
+              }
+              deviceSpoofBlockedRef.current = false;
+              deviceCoordRef.current = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+            },
+            () => {},
+            { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 },
+          );
+        }
+        if (coord) {
+          etaMinutes = estimateEtaMinutes(coord);
+          etaSeconds = etaMinutes * 60;
+        }
+      } else {
+        // Single Master Clock: tiến độ đồng bộ tuyệt đối theo thời gian thực đã trôi qua
+        const acceptedAt = acceptedAtMsRef.current ?? Date.now();
+        const totalSec = Math.max(60, totalTripSecondsRef.current);
+        const progress = Math.min(1, Math.max(0, (Date.now() - acceptedAt) / (totalSec * 1000)));
+
+        const coords = simRouteCoordsRef.current ?? [
+          [simCoordRef.current!.lng, simCoordRef.current!.lat],
+          [targetLng, targetLat],
+        ];
+
+        const sample = interpolateAlongLineString(coords, progress);
+        simCoordRef.current = { lat: sample.coord[1], lng: sample.coord[0] };
+        coord = simCoordRef.current;
+
+        etaSeconds = Math.max(0, Math.round(totalSec * (1 - progress)));
+        etaMinutes = etaSeconds <= 0 ? 0 : Math.ceil(etaSeconds / 60);
+        simEtaRef.current = etaMinutes;
       }
-    }, 3000);
-    return () => { window.clearInterval(interval); client.removeChannel(channel); };
-  }, [activeOrder, gpsMode, simEta]);
+
+      if (!coord) return;
+
+      channel.send({
+        type: 'broadcast',
+        event: 'gps_telemetry',
+        payload: { lat: coord.lat, lng: coord.lng, etaMinutes, etaSeconds },
+      });
+      // Cập nhật toạ độ thợ lên DB để find_nearby_mechanics sắp xếp theo vị trí thật.
+      client.from('mechanics').update({ current_lat: coord.lat, current_lng: coord.lng }).eq('id', partnerId).then();
+    };
+
+    const interval = window.setInterval(sendTelemetry, 3000);
+    return () => {
+      window.clearInterval(interval);
+      client.removeChannel(channel);
+      channelRef.current = null;
+    };
+  }, [activeOrder?.id, activeOrder?.status, activeOrder?.pickup_lat, activeOrder?.pickup_lng, gpsMode, partnerId]);
 
   const handleAcceptOrder = async (order: Record<string, unknown>) => {
     if (!supabase) { setActiveOrder(order); setPendingOrders([]); return; }
     const { error } = await supabase.rpc('accept_rescue_order', { p_order_id: order.id, p_mechanic_id: partnerId });
-    if (!error) { setActiveOrder({ ...order, status: 'EN_ROUTE' }); setPendingOrders([]); }
-    else alert('Đơn này đã được thợ khác nhận!');
+    if (!error) {
+      setActiveOrder({ ...order, status: 'EN_ROUTE' });
+      setPendingOrders([]);
+      // Khởi tạo trước tuyến đường thực tế khi nhận đơn
+      const targetLat = Number(order.pickup_lat) || 10.7769;
+      const targetLng = Number(order.pickup_lng) || 106.7009;
+      const startCoord = { lat: targetLat + 0.008, lng: targetLng + 0.008 };
+      acceptedAtMsRef.current = Date.now();
+      void fetchMotorbikeRoute(startCoord, { lat: targetLat, lng: targetLng })
+        .then((route) => {
+          if (route.geometry.coordinates.length >= 2) {
+            simRouteCoordsRef.current = route.geometry.coordinates;
+          }
+          totalTripSecondsRef.current = route.lockedTripSeconds;
+          simEtaRef.current = route.initialEtaMinutes;
+        })
+        .catch(() => {});
+    } else {
+      alert('Đơn này đã được thợ khác nhận!');
+    }
+  };
+
+  const handleDeclineOrder = async (order: Record<string, unknown>) => {
+    const orderId = String(order.id);
+    setPendingOrders((prev) => prev.filter((item) => String(item.id) !== orderId));
+    if (targetedOfferOrderId === orderId) setTargetedOfferOrderId(null);
+    if (!supabase) return;
+    const ch = supabase.channel('motosos-dispatch-pool');
+    ch.subscribe((status) => {
+      if (status === 'SUBSCRIBED') {
+        void ch.send({
+          type: 'broadcast',
+          event: 'auto_dispatch_decline',
+          payload: { orderId, mechanicId: partnerId },
+        }).then(() => supabase?.removeChannel(ch));
+      }
+    });
   };
 
   const handleArrived = async () => {
@@ -134,18 +350,31 @@ export function MechanicDriverModal({ isOpen, onClose }: { isOpen: boolean; onCl
                   <p className="text-[10px] text-slate-500 mt-0.5">Hệ thống đang quét đơn khách hàng trong 3km...</p>
                 </div>
               ) : (
-                pendingOrders.map((o) => (
-                  <div key={String(o.id)} className="rounded-2xl border border-emerald-500/30 bg-emerald-950/20 p-3 space-y-2">
-                    <div className="flex justify-between items-start">
-                      <span className="font-extrabold text-white text-xs">{String(o.service_name || 'Cứu hộ')}</span>
-                      <span className="font-mono font-black text-emerald-400 text-xs">{Number(o.final_price || 0).toLocaleString()}đ</span>
+                pendingOrders.map((o) => {
+                  const isTargeted = targetedOfferOrderId === String(o.id);
+                  return (
+                    <div key={String(o.id)} className={`rounded-2xl border p-3 space-y-2 ${isTargeted ? 'border-amber-400/60 bg-amber-950/25' : 'border-emerald-500/30 bg-emerald-950/20'}`}>
+                      {isTargeted && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 border border-amber-400/40 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+                          ⚡ Đề xuất tự động cho bạn
+                        </span>
+                      )}
+                      <div className="flex justify-between items-start">
+                        <span className="font-extrabold text-white text-xs">{String(o.service_name || 'Cứu hộ')}</span>
+                        <span className="font-mono font-black text-emerald-400 text-xs">{Number(o.final_price || 0).toLocaleString()}đ</span>
+                      </div>
+                      <p className="text-[11px] text-slate-300 truncate">📍 {String(o.pickup_address || '')}</p>
+                      <div className="flex gap-2">
+                        <button type="button" onClick={() => handleAcceptOrder(o)} className="flex-1 rounded-xl bg-emerald-500 py-2 font-black text-slate-950 hover:bg-emerald-400 transition-colors">
+                          Nhận đơn ngay (3km)
+                        </button>
+                        <button type="button" onClick={() => handleDeclineOrder(o)} className="rounded-xl border border-white/15 bg-white/5 px-3 py-2 font-bold text-slate-300 hover:bg-white/10 transition-colors">
+                          Từ chối
+                        </button>
+                      </div>
                     </div>
-                    <p className="text-[11px] text-slate-300 truncate">📍 {String(o.pickup_address || '')}</p>
-                    <button type="button" onClick={() => handleAcceptOrder(o)} className="w-full rounded-xl bg-emerald-500 py-2 font-black text-slate-950 hover:bg-emerald-400 transition-colors">
-                      Nhận đơn ngay (3km)
-                    </button>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
           ) : (
@@ -167,6 +396,12 @@ export function MechanicDriverModal({ isOpen, onClose }: { isOpen: boolean; onCl
                   <button type="button" onClick={() => setGpsMode('device')} className={`px-2 py-0.5 rounded-md ${gpsMode === 'device' ? 'bg-emerald-500 text-slate-950 font-bold' : 'text-slate-400'}`}>GPS thật</button>
                 </div>
               </div>
+
+              {gpsError && (
+                <p className="rounded-lg border border-rose-400/30 bg-rose-500/10 px-2 py-1 text-[10px] font-semibold text-rose-300">
+                  {gpsError}
+                </p>
+              )}
 
               {/* Chat mini */}
               <div className="flex gap-1 pt-1">

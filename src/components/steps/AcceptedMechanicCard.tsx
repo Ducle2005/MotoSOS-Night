@@ -11,7 +11,7 @@ interface AcceptedMechanicCardProps {
   pickupTitle: string;
   pickupAddress: string;
   mechanic: MechanicInfo;
-  liveEtaMinutes: number;
+  etaMinutes: number;
   hasArrived: boolean;
   pricing: OrderPricing;
   otp: string;
@@ -25,7 +25,7 @@ interface AcceptedMechanicCardProps {
 }
 
 export function AcceptedMechanicCard({
-  issueSummary, pickupTitle, pickupAddress, mechanic, liveEtaMinutes,
+  issueSummary, pickupTitle, pickupAddress, mechanic, etaMinutes,
   hasArrived, pricing, otp, trackingStatus, elapsedSeconds,
   onOpenChat, onConfirmOtp, onRequestCancel, onOpenSupport, isCancelUnlocked,
 }: AcceptedMechanicCardProps) {
@@ -41,7 +41,7 @@ export function AcceptedMechanicCard({
     return (
       <TrackingPeekBar
         mechanic={mechanic}
-        liveEtaMinutes={liveEtaMinutes}
+        etaMinutes={etaMinutes}
         otp={otp}
         onOpenChat={onOpenChat}
         onExpand={() => setIsPeekMode(false)}
@@ -62,6 +62,8 @@ export function AcceptedMechanicCard({
           <button
             type="button"
             onClick={() => setIsPeekMode(true)}
+            onPointerDown={(e) => e.stopPropagation()}
+            onMouseDown={(e) => e.stopPropagation()}
             data-testid="step3-collapse-btn"
             className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-200 hover:text-slate-900 transition-colors"
           >
@@ -104,7 +106,7 @@ export function AcceptedMechanicCard({
 
           <div className="inline-flex items-center gap-1 rounded-full bg-[#090D16] border border-amber-300/40 px-2.5 py-0.5 text-xs font-bold font-sans text-amber-300 shadow-xs tabular-nums shrink-0">
             <Clock className="h-3 w-3 text-amber-300" aria-hidden="true" />
-            <span>{liveEtaMinutes} phút</span>
+            <span>{etaMinutes <= 0 || hasArrived ? 'Đã tới' : `${etaMinutes} phút`}</span>
           </div>
         </div>
 
@@ -116,9 +118,9 @@ export function AcceptedMechanicCard({
           >
             {isRepairing
               ? 'Thợ đang tiến hành sửa chữa'
-              : hasArrived
-                ? 'Thợ đã có mặt tại điểm hẹn'
-                : `Dự kiến tới sau ${liveEtaMinutes} phút`}
+              : etaMinutes <= 0 || hasArrived
+                ? 'Thợ đã tới nơi'
+                : `Dự kiến tới sau ${etaMinutes} phút`}
           </h1>
         </div>
 
